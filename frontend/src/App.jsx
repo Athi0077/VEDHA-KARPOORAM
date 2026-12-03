@@ -17,7 +17,9 @@ import PriceList from './pages/PriceList';
 import TermsAndConditions from './pages/TermsAndConditions';
 import CustomOrder from './pages/CustomOrder';
 import Profile from './pages/Profile';
+import GiftClaim from './pages/GiftClaim';
 import BottomNavbar from './components/BottomNavbar';
+import AnnouncementModal from './components/AnnouncementModal';
 import { CartProvider } from './context/CartContext';
 
 const AppLayout = () => {
@@ -40,6 +42,7 @@ const AppLayout = () => {
         <Routes>
           <Route path="/" element={<Home />} />
           <Route path="/offers" element={<Offers />} />
+          <Route path="/claim-gift" element={<GiftClaim />} />
           <Route path="/custom-order" element={<CustomOrder />} />
           <Route path="/profile" element={<Profile />} />
           <Route path="/about" element={<About />} />
@@ -57,6 +60,7 @@ const AppLayout = () => {
       
       {!isAdminRoute && <Footer />}
       {!isAdminRoute && <BottomNavbar />}
+      {!isAdminRoute && <AnnouncementModal />}
     </div>
   );
 };

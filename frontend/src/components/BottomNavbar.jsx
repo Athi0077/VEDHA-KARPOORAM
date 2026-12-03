@@ -1,9 +1,11 @@
 import { Link, useLocation } from 'react-router-dom';
-import { Home as HomeIcon, Package, History, Sparkles, User } from 'lucide-react';
+import { Home as HomeIcon, Package, History, Sparkles, User, Gift, Lock } from 'lucide-react';
+import { getGiftClaimUnlockStatus } from '../utils/couponHelper';
 
 const BottomNavbar = () => {
   const location = useLocation();
   const currentPath = location.pathname;
+  const { isUnlocked: isGiftUnlocked } = getGiftClaimUnlockStatus();
 
   const navItems = [
     {
@@ -39,10 +41,22 @@ const BottomNavbar = () => {
   ];
 
   return (
-    <nav 
-      aria-label="Mobile Navigation Bar"
-      className="fixed bottom-0 left-0 right-0 z-50 bg-white/95 backdrop-blur-md border-t border-gray-200/90 shadow-[0_-4px_16px_rgba(0,0,0,0.06)] md:hidden"
-    >
+    <>
+      {currentPath !== '/claim-gift' && (
+        <Link
+          to="/claim-gift"
+          aria-label="Claim Gift"
+          className="md:hidden fixed bottom-20 right-4 z-40 inline-flex items-center space-x-2 px-4 py-2.5 rounded-full bg-gradient-to-r from-amber-600 to-orange-600 text-white text-xs font-bold shadow-lg hover:from-amber-700 hover:to-orange-700 active:scale-95 transition-all"
+        >
+          <Gift className="w-4 h-4" />
+          <span>Claim Gift</span>
+          {!isGiftUnlocked && <Lock className="w-3.5 h-3.5 text-amber-100" />}
+        </Link>
+      )}
+      <nav 
+        aria-label="Mobile Navigation Bar"
+        className="fixed bottom-0 left-0 right-0 z-50 bg-white/95 backdrop-blur-md border-t border-gray-200/90 shadow-[0_-4px_16px_rgba(0,0,0,0.06)] md:hidden"
+      >
       <div className="max-w-md mx-auto px-1.5 flex items-center justify-around h-16">
         {navItems.map((item) => {
           const Icon = item.icon;
@@ -76,6 +90,7 @@ const BottomNavbar = () => {
         })}
       </div>
     </nav>
+    </>
   );
 };
 

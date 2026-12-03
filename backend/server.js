@@ -86,6 +86,39 @@ const ParticipateProductSchema = new mongoose.Schema({
 });
 const ParticipateProduct = mongoose.model('ParticipateProduct', ParticipateProductSchema);
 
+const GiftOptionSchema = new mongoose.Schema({
+  name: { type: String, required: true, trim: true, unique: true },
+  image: { type: String, default: '' },
+  price: { type: Number },
+  isActive: { type: Boolean, default: true },
+  createdAt: { type: Date, default: Date.now }
+});
+const GiftOption = mongoose.model('GiftOption', GiftOptionSchema);
+
+const GiftClaimSchema = new mongoose.Schema({
+  name: { type: String, required: true, trim: true },
+  phone: { type: String, required: true, trim: true },
+  couponCode: { type: String, trim: true, unique: true, sparse: true },
+  orderId: { type: mongoose.Schema.Types.ObjectId, ref: 'Order', required: true, unique: true },
+  gift: { type: String, required: true, trim: true },
+  status: {
+    type: String,
+    enum: ['Pending', 'Approved', 'Delivered', 'Rejected'],
+    default: 'Pending'
+  },
+  createdAt: { type: Date, default: Date.now }
+});
+const GiftClaim = mongoose.model('GiftClaim', GiftClaimSchema);
+
+const AnnouncementSchema = new mongoose.Schema({
+  title: { type: String, required: true, trim: true },
+  message: { type: String, required: true, trim: true },
+  image: { type: String, default: '' },
+  isActive: { type: Boolean, default: true },
+  createdAt: { type: Date, default: Date.now }
+});
+const Announcement = mongoose.model('Announcement', AnnouncementSchema);
+
 // Admin Login Route
 app.post('/api/admin/login', (req, res) => {
   const { email, password } = req.body;
@@ -169,6 +202,7 @@ app.get('/api/orders', async (req, res) => {
 });
 
 // Helpers for Customer ID and Coupon Code
+const COUPON_MIN_ORDER_AMOUNT = 350;
 const generateCustomerId = () => Math.floor(1000000 + Math.random() * 9000000).toString();
 const generateCouponCode = () => {
   const letters = 'abcdefghijklmnopqrstuvwxyz';
@@ -185,8 +219,13 @@ app.post('/api/orders', async (req, res) => {
     if (!orderData.customerId) {
       orderData.customerId = generateCustomerId();
     }
-    if (!orderData.couponCode) {
-      orderData.couponCode = generateCouponCode();
+    const orderTotal = Number(orderData.totalAmount) || 0;
+    if (orderTotal >= COUPON_MIN_ORDER_AMOUNT) {
+      if (!orderData.couponCode) {
+        orderData.couponCode = generateCouponCode();
+      }
+    } else {
+      delete orderData.couponCode;
     }
     const newOrder = new Order(orderData);
     await newOrder.save();
@@ -268,13 +307,18 @@ app.post('/api/payment/verify', async (req, res) => {
       }
     }
 
-    // Save order in database
+    // Save order in database (coupon only for orders >= ₹350)
+    const orderTotal = Number(orderData?.totalAmount) || 0;
+    const couponCode = orderTotal >= COUPON_MIN_ORDER_AMOUNT
+      ? (orderData?.couponCode || generateCouponCode())
+      : undefined;
+
     const newOrder = new Order({
       customer: orderData?.customer,
       items: orderData?.items,
       totalAmount: orderData?.totalAmount,
       customerId: orderData?.customerId || generateCustomerId(),
-      couponCode: orderData?.couponCode || generateCouponCode(),
+      ...(couponCode ? { couponCode } : {}),
       razorpayOrderId: razorpay_order_id || '',
       paymentId: razorpay_payment_id,
       paymentMethod: orderData?.paymentMethod || 'Online (Razorpay)',
@@ -371,6 +415,222 @@ app.post('/api/participate-product', async (req, res) => {
     res.json(product);
   } catch (err) {
     res.status(400).json({ error: err.message });
+  }
+});
+
+// Gift Options Routes (Admin-customizable dropdown)
+app.get('/api/gifts', async (req, res) => {
+  try {
+    const filter = req.query.all === 'true' ? {} : { isActive: true };
+    const gifts = await GiftOption.find(filter).sort({ createdAt: 1 });
+    res.json(gifts);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.post('/api/gifts', async (req, res) => {
+  try {
+    const name = String(req.body.name || '').trim();
+    if (!name) {
+      return res.status(400).json({ error: 'Gift name is required' });
+    }
+    const rawPrice = req.body.price;
+    const parsedPrice = rawPrice !== '' && rawPrice !== undefined && rawPrice !== null
+      ? Number(rawPrice)
+      : undefined;
+
+    const newGift = new GiftOption({
+      name,
+      image: String(req.body.image || '').trim(),
+      ...(parsedPrice !== undefined && !Number.isNaN(parsedPrice) ? { price: parsedPrice } : {}),
+      isActive: req.body.isActive !== undefined ? Boolean(req.body.isActive) : true
+    });
+    await newGift.save();
+    res.status(201).json(newGift);
+  } catch (err) {
+    if (err.code === 11000) {
+      return res.status(400).json({ error: 'This gift option already exists' });
+    }
+    res.status(400).json({ error: err.message });
+  }
+});
+
+app.put('/api/gifts/:id', async (req, res) => {
+  try {
+    const update = {};
+    if (req.body.name !== undefined) {
+      const trimmed = String(req.body.name).trim();
+      if (!trimmed) return res.status(400).json({ error: 'Gift name cannot be empty' });
+      update.name = trimmed;
+    }
+    if (req.body.image !== undefined) {
+      update.image = String(req.body.image).trim();
+    }
+    if (req.body.price !== undefined) {
+      update.price = req.body.price === '' || req.body.price === null
+        ? undefined
+        : Number(req.body.price);
+    }
+    if (req.body.isActive !== undefined) {
+      update.isActive = Boolean(req.body.isActive);
+    }
+    const updated = await GiftOption.findByIdAndUpdate(req.params.id, update, { new: true });
+    if (!updated) return res.status(404).json({ error: 'Gift option not found' });
+    res.json(updated);
+  } catch (err) {
+    if (err.code === 11000) {
+      return res.status(400).json({ error: 'This gift option already exists' });
+    }
+    res.status(400).json({ error: err.message });
+  }
+});
+
+app.delete('/api/gifts/:id', async (req, res) => {
+  try {
+    await GiftOption.findByIdAndDelete(req.params.id);
+    res.json({ message: 'Gift option deleted' });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// Gift Claim Routes
+app.get('/api/gift-claims', async (req, res) => {
+  try {
+    const claims = await GiftClaim.find().sort({ createdAt: -1 });
+    res.json(claims);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.post('/api/gift-claims', async (req, res) => {
+  try {
+    const name = String(req.body.name || '').trim();
+    const phone = String(req.body.phone || '').trim();
+    const couponCode = String(req.body.couponCode || '').trim();
+    const gift = String(req.body.gift || '').trim();
+
+    if (!name || !phone || !couponCode || !gift) {
+      return res.status(400).json({
+        error: 'Name, Phone, Coupon Code, and Gift are required.'
+      });
+    }
+
+    const escaped = couponCode.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const order = await Order.findOne({ couponCode: { $regex: new RegExp(`^${escaped}$`, 'i') } });
+    if (!order) {
+      return res.status(404).json({ error: 'No order found for this Coupon Code.' });
+    }
+
+    const existingClaim = await GiftClaim.findOne({
+      $or: [{ orderId: order._id }, { couponCode: order.couponCode }]
+    });
+    if (existingClaim) {
+      return res.status(409).json({ error: 'A gift has already been claimed with this Coupon Code.' });
+    }
+
+    const claim = new GiftClaim({
+      name,
+      phone,
+      couponCode: order.couponCode,
+      orderId: order._id,
+      gift
+    });
+    await claim.save();
+    res.status(201).json({ success: true, message: 'Gift claim submitted successfully!', claim });
+  } catch (err) {
+    if (err.code === 11000) {
+      return res.status(409).json({ error: 'A gift has already been claimed with this Coupon Code.' });
+    }
+    res.status(400).json({ error: err.message });
+  }
+});
+
+app.patch('/api/gift-claims/:id', async (req, res) => {
+  try {
+    const { status } = req.body;
+    const allowed = ['Pending', 'Approved', 'Delivered', 'Rejected'];
+    if (!allowed.includes(status)) {
+      return res.status(400).json({ error: 'Invalid claim status' });
+    }
+    const updated = await GiftClaim.findByIdAndUpdate(
+      req.params.id,
+      { status },
+      { new: true }
+    );
+    if (!updated) return res.status(404).json({ error: 'Gift claim not found' });
+    res.json(updated);
+  } catch (err) {
+    res.status(400).json({ error: err.message });
+  }
+});
+
+// Announcement Routes
+app.get('/api/announcements', async (req, res) => {
+  try {
+    const filter = req.query.all === 'true' ? {} : { isActive: true };
+    const list = await Announcement.find(filter).sort({ createdAt: -1 });
+    res.json(list);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.post('/api/announcements', async (req, res) => {
+  try {
+    const title = String(req.body.title || '').trim();
+    const message = String(req.body.message || '').trim();
+    if (!title || !message) {
+      return res.status(400).json({ error: 'Title and message are required.' });
+    }
+    const created = new Announcement({
+      title,
+      message,
+      image: String(req.body.image || '').trim(),
+      isActive: req.body.isActive !== undefined ? Boolean(req.body.isActive) : true
+    });
+    await created.save();
+    res.status(201).json(created);
+  } catch (err) {
+    res.status(400).json({ error: err.message });
+  }
+});
+
+app.put('/api/announcements/:id', async (req, res) => {
+  try {
+    const update = {};
+    if (req.body.title !== undefined) {
+      const title = String(req.body.title).trim();
+      if (!title) return res.status(400).json({ error: 'Title cannot be empty.' });
+      update.title = title;
+    }
+    if (req.body.message !== undefined) {
+      const message = String(req.body.message).trim();
+      if (!message) return res.status(400).json({ error: 'Message cannot be empty.' });
+      update.message = message;
+    }
+    if (req.body.image !== undefined) {
+      update.image = String(req.body.image).trim();
+    }
+    if (req.body.isActive !== undefined) {
+      update.isActive = Boolean(req.body.isActive);
+    }
+    const updated = await Announcement.findByIdAndUpdate(req.params.id, update, { new: true });
+    if (!updated) return res.status(404).json({ error: 'Announcement not found' });
+    res.json(updated);
+  } catch (err) {
+    res.status(400).json({ error: err.message });
+  }
+});
+
+app.delete('/api/announcements/:id', async (req, res) => {
+  try {
+    await Announcement.findByIdAndDelete(req.params.id);
+    res.json({ message: 'Announcement deleted' });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
   }
 });
 

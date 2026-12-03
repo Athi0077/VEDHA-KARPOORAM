@@ -1,7 +1,8 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
-import { Plus, Edit2, Trash2, Package, ListOrdered, LogOut, Banknote, Copy, Check, Sparkles, Gift, CheckCircle, Calendar, Clock } from 'lucide-react';
+import { Plus, Edit2, Trash2, Package, ListOrdered, LogOut, Banknote, Copy, Check, Sparkles, Gift, CheckCircle, Calendar, Clock, Ticket, Megaphone, Upload } from 'lucide-react';
+import { API_BASE_URL } from '../utils/api';
 
 const AdminDashboard = () => {
   const [activeTab, setActiveTab] = useState('products');
@@ -27,6 +28,27 @@ const AdminDashboard = () => {
   });
   const [participateUploading, setParticipateUploading] = useState(false);
   const [participateSaved, setParticipateSaved] = useState(false);
+
+  // Gift Options & Claims state
+  const [giftOptions, setGiftOptions] = useState([]);
+  const [newGiftName, setNewGiftName] = useState('');
+  const [newGiftPrice, setNewGiftPrice] = useState('');
+  const [newGiftImage, setNewGiftImage] = useState('');
+  const [giftUploading, setGiftUploading] = useState(false);
+  const [giftError, setGiftError] = useState('');
+  const [giftClaims, setGiftClaims] = useState([]);
+
+  // Announcements state
+  const [announcements, setAnnouncements] = useState([]);
+  const [announcementForm, setAnnouncementForm] = useState({
+    title: '',
+    message: '',
+    image: '',
+    isActive: true
+  });
+  const [editingAnnouncementId, setEditingAnnouncementId] = useState(null);
+  const [announcementUploading, setAnnouncementUploading] = useState(false);
+  const [announcementError, setAnnouncementError] = useState('');
   
   const [uploading, setUploading] = useState(false);
   const navigate = useNavigate();
@@ -40,6 +62,9 @@ const AdminDashboard = () => {
       fetchOrders();
       fetchPrices();
       fetchParticipateProduct();
+      fetchGiftOptions();
+      fetchGiftClaims();
+      fetchAnnouncements();
     }
   }, [navigate]);
 
@@ -150,6 +175,173 @@ const AdminDashboard = () => {
       }
     } catch (err) {
       console.error('Failed to load participate product:', err);
+    }
+  };
+
+  const fetchGiftOptions = async () => {
+    try {
+      const res = await axios.get(`${API_BASE_URL}/api/gifts?all=true`);
+      setGiftOptions(Array.isArray(res.data) ? res.data : []);
+    } catch (err) {
+      console.error('Failed to load gift options:', err);
+    }
+  };
+
+  const fetchGiftClaims = async () => {
+    try {
+      const res = await axios.get(`${API_BASE_URL}/api/gift-claims`);
+      setGiftClaims(Array.isArray(res.data) ? res.data : []);
+    } catch (err) {
+      console.error('Failed to load gift claims:', err);
+    }
+  };
+
+  const uploadToCloudinary = async (file, setBusy) => {
+    const data = new FormData();
+    data.append('image', file);
+    setBusy(true);
+    try {
+      const res = await axios.post(`${API_BASE_URL}/api/upload`, data, {
+        headers: { 'Content-Type': 'multipart/form-data' }
+      });
+      return res.data.imageUrl || '';
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleGiftImageUpload = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const url = await uploadToCloudinary(file, setGiftUploading);
+      setNewGiftImage(url);
+    } catch (err) {
+      console.error('Failed to upload gift image:', err);
+      setGiftError('Image upload failed. Please try again.');
+    }
+  };
+
+  const handleAddGift = async (e) => {
+    e.preventDefault();
+    setGiftError('');
+    const trimmed = newGiftName.trim();
+    if (!trimmed) return;
+    try {
+      await axios.post(`${API_BASE_URL}/api/gifts`, {
+        name: trimmed,
+        image: newGiftImage.trim(),
+        ...(newGiftPrice !== '' ? { price: Number(newGiftPrice) } : {})
+      });
+      setNewGiftName('');
+      setNewGiftPrice('');
+      setNewGiftImage('');
+      fetchGiftOptions();
+    } catch (err) {
+      setGiftError(err.response?.data?.error || 'Failed to add gift option');
+    }
+  };
+
+  const handleToggleGift = async (gift) => {
+    try {
+      await axios.put(`${API_BASE_URL}/api/gifts/${gift._id}`, { isActive: !gift.isActive });
+      fetchGiftOptions();
+    } catch (err) {
+      console.error('Failed to toggle gift option:', err);
+    }
+  };
+
+  const handleDeleteGift = async (id) => {
+    if (!window.confirm('Delete this gift option?')) return;
+    try {
+      await axios.delete(`${API_BASE_URL}/api/gifts/${id}`);
+      fetchGiftOptions();
+    } catch (err) {
+      console.error('Failed to delete gift option:', err);
+    }
+  };
+
+  const handleClaimStatusChange = async (claimId, status) => {
+    try {
+      await axios.patch(`${API_BASE_URL}/api/gift-claims/${claimId}`, { status });
+      setGiftClaims((prev) =>
+        prev.map((c) => (c._id === claimId ? { ...c, status } : c))
+      );
+    } catch (err) {
+      console.error('Failed to update claim status:', err);
+      alert('Failed to update claim status');
+    }
+  };
+
+  const fetchAnnouncements = async () => {
+    try {
+      const res = await axios.get(`${API_BASE_URL}/api/announcements?all=true`);
+      setAnnouncements(Array.isArray(res.data) ? res.data : []);
+    } catch (err) {
+      console.error('Failed to load announcements:', err);
+    }
+  };
+
+  const handleAnnouncementImageUpload = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const url = await uploadToCloudinary(file, setAnnouncementUploading);
+      setAnnouncementForm((prev) => ({ ...prev, image: url }));
+    } catch (err) {
+      console.error('Failed to upload announcement image:', err);
+      setAnnouncementError('Image upload failed. Please try again.');
+    }
+  };
+
+  const handleSaveAnnouncement = async (e) => {
+    e.preventDefault();
+    setAnnouncementError('');
+    try {
+      if (editingAnnouncementId) {
+        await axios.put(`${API_BASE_URL}/api/announcements/${editingAnnouncementId}`, announcementForm);
+      } else {
+        await axios.post(`${API_BASE_URL}/api/announcements`, announcementForm);
+      }
+      setAnnouncementForm({ title: '', message: '', image: '', isActive: true });
+      setEditingAnnouncementId(null);
+      fetchAnnouncements();
+    } catch (err) {
+      setAnnouncementError(err.response?.data?.error || 'Failed to save announcement');
+    }
+  };
+
+  const handleEditAnnouncement = (item) => {
+    setEditingAnnouncementId(item._id);
+    setAnnouncementForm({
+      title: item.title || '',
+      message: item.message || '',
+      image: item.image || '',
+      isActive: item.isActive !== undefined ? item.isActive : true
+    });
+    setAnnouncementError('');
+  };
+
+  const handleToggleAnnouncement = async (item) => {
+    try {
+      await axios.put(`${API_BASE_URL}/api/announcements/${item._id}`, { isActive: !item.isActive });
+      fetchAnnouncements();
+    } catch (err) {
+      console.error('Failed to toggle announcement:', err);
+    }
+  };
+
+  const handleDeleteAnnouncement = async (id) => {
+    if (!window.confirm('Delete this announcement?')) return;
+    try {
+      await axios.delete(`${API_BASE_URL}/api/announcements/${id}`);
+      if (editingAnnouncementId === id) {
+        setEditingAnnouncementId(null);
+        setAnnouncementForm({ title: '', message: '', image: '', isActive: true });
+      }
+      fetchAnnouncements();
+    } catch (err) {
+      console.error('Failed to delete announcement:', err);
     }
   };
 
@@ -520,6 +712,34 @@ const AdminDashboard = () => {
           >
             <Sparkles className="w-5 h-5 text-amber-700" />
             <span>Participate Product</span>
+          </button>
+          <button 
+            onClick={() => setActiveTab('gifts')}
+            className={`w-full flex items-center space-x-3 px-4 py-3 rounded-xl font-medium transition-colors ${activeTab === 'gifts' ? 'bg-amber-100 text-amber-900 font-semibold' : 'bg-white text-gray-600 hover:bg-gray-50 border border-gray-100'}`}
+          >
+            <Gift className="w-5 h-5 text-amber-700" />
+            <span>Gift Options</span>
+          </button>
+          <button 
+            onClick={() => setActiveTab('claims')}
+            className={`w-full flex items-center justify-between px-4 py-3 rounded-xl font-medium transition-colors ${activeTab === 'claims' ? 'bg-amber-100 text-amber-900 font-semibold' : 'bg-white text-gray-600 hover:bg-gray-50 border border-gray-100'}`}
+          >
+            <div className="flex items-center space-x-3">
+              <Ticket className="w-5 h-5 text-amber-700" />
+              <span>Gift Claims</span>
+            </div>
+            {giftClaims.filter((c) => c.status === 'Pending').length > 0 && (
+              <span className="text-xs font-bold bg-amber-600 text-white px-2 py-0.5 rounded-full">
+                {giftClaims.filter((c) => c.status === 'Pending').length}
+              </span>
+            )}
+          </button>
+          <button 
+            onClick={() => setActiveTab('announcements')}
+            className={`w-full flex items-center space-x-3 px-4 py-3 rounded-xl font-medium transition-colors ${activeTab === 'announcements' ? 'bg-amber-100 text-amber-900 font-semibold' : 'bg-white text-gray-600 hover:bg-gray-50 border border-gray-100'}`}
+          >
+            <Megaphone className="w-5 h-5 text-amber-700" />
+            <span>Announcements</span>
           </button>
         </div>
 
@@ -1197,6 +1417,351 @@ const AdminDashboard = () => {
                     </div>
                   </div>
                 </div>
+              </div>
+            </div>
+          )}
+
+          {activeTab === 'gifts' && (
+            <div className="space-y-6 animate-in fade-in">
+              <div className="bg-white p-6 rounded-2xl shadow-sm border border-gray-100">
+                <h2 className="text-xl font-serif text-gray-900 mb-2">Manage Gift Dropdown & Showcase</h2>
+                <p className="text-sm text-gray-500 mb-6">
+                  Add gifts with an image, name, and optional price. Active gifts appear in the Gift Claim dropdown and showcase below the form.
+                </p>
+
+                <form onSubmit={handleAddGift} className="space-y-4 mb-6 bg-gray-50/60 p-4 rounded-2xl border border-gray-100">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <input
+                      type="text"
+                      required
+                      value={newGiftName}
+                      onChange={(e) => {
+                        setNewGiftName(e.target.value);
+                        if (giftError) setGiftError('');
+                      }}
+                      placeholder="Gift name (e.g., Saree, Mobile Phone)"
+                      className="px-4 py-2.5 border border-gray-200 rounded-xl bg-white focus:ring-2 focus:ring-amber-500 outline-none text-sm"
+                    />
+                    <input
+                      type="number"
+                      min="0"
+                      value={newGiftPrice}
+                      onChange={(e) => setNewGiftPrice(e.target.value)}
+                      placeholder="Price ₹ (optional)"
+                      className="px-4 py-2.5 border border-gray-200 rounded-xl bg-white focus:ring-2 focus:ring-amber-500 outline-none text-sm"
+                    />
+                  </div>
+
+                  <div className="flex flex-col sm:flex-row sm:items-center gap-3">
+                    <label className="inline-flex items-center space-x-2 px-4 py-2.5 rounded-xl border border-dashed border-amber-300 bg-amber-50/60 text-amber-800 text-sm font-medium cursor-pointer hover:bg-amber-100/70 transition">
+                      <Upload className="w-4 h-4" />
+                      <span>{giftUploading ? 'Uploading to Cloudinary...' : 'Upload Gift Image'}</span>
+                      <input
+                        type="file"
+                        accept="image/*"
+                        onChange={handleGiftImageUpload}
+                        className="hidden"
+                        disabled={giftUploading}
+                      />
+                    </label>
+                    {newGiftImage && (
+                      <div className="flex items-center space-x-2">
+                        <img src={newGiftImage} alt="Gift preview" className="w-12 h-12 rounded-xl object-cover border border-gray-200" />
+                        <button
+                          type="button"
+                          onClick={() => setNewGiftImage('')}
+                          className="text-xs text-red-600 hover:underline"
+                        >
+                          Remove
+                        </button>
+                      </div>
+                    )}
+                    <button
+                      type="submit"
+                      disabled={giftUploading}
+                      className="sm:ml-auto inline-flex items-center justify-center space-x-2 px-5 py-2.5 bg-amber-600 text-white rounded-xl font-semibold hover:bg-amber-700 transition text-sm disabled:opacity-50"
+                    >
+                      <Plus className="w-4 h-4" />
+                      <span>Add Gift</span>
+                    </button>
+                  </div>
+                </form>
+
+                {giftError && (
+                  <p className="text-sm text-red-600 mb-4">{giftError}</p>
+                )}
+
+                {giftOptions.length === 0 ? (
+                  <p className="text-sm text-gray-500 py-6 text-center bg-gray-50 rounded-xl">
+                    No gift options added yet. Add your first gift above.
+                  </p>
+                ) : (
+                  <div className="divide-y divide-gray-100 border border-gray-100 rounded-xl overflow-hidden">
+                    {giftOptions.map((gift) => (
+                      <div key={gift._id} className="flex items-center justify-between p-4 bg-white hover:bg-gray-50/60 gap-3">
+                        <div className="flex items-center space-x-3">
+                          {gift.image ? (
+                            <img src={gift.image} alt={gift.name} className="w-12 h-12 rounded-xl object-cover border border-gray-200 shrink-0" />
+                          ) : (
+                            <div className="w-12 h-12 rounded-xl bg-amber-50 flex items-center justify-center shrink-0">
+                              <Gift className={`w-5 h-5 ${gift.isActive ? 'text-amber-600' : 'text-gray-400'}`} />
+                            </div>
+                          )}
+                          <div>
+                            <div className="flex items-center space-x-2 flex-wrap">
+                              <span className={`font-medium text-sm ${gift.isActive ? 'text-gray-900' : 'text-gray-400 line-through'}`}>
+                                {gift.name}
+                              </span>
+                              {gift.price !== undefined && gift.price !== null && (
+                                <span className="text-xs font-semibold text-amber-800 bg-amber-50 px-2 py-0.5 rounded-md">
+                                  ₹{gift.price}
+                                </span>
+                              )}
+                              <span className={`text-xs px-2 py-0.5 rounded-full font-semibold ${gift.isActive ? 'bg-emerald-50 text-emerald-700' : 'bg-gray-100 text-gray-500'}`}>
+                                {gift.isActive ? 'Active' : 'Hidden'}
+                              </span>
+                            </div>
+                          </div>
+                        </div>
+                        <div className="flex items-center space-x-2">
+                          <button
+                            type="button"
+                            onClick={() => handleToggleGift(gift)}
+                            className="px-3 py-1.5 rounded-lg border border-gray-200 text-xs font-medium text-gray-700 hover:bg-gray-100 transition"
+                          >
+                            {gift.isActive ? 'Hide' : 'Show'}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteGift(gift._id)}
+                            className="p-2 text-red-500 hover:bg-red-50 rounded-lg transition"
+                            title="Delete Gift"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+
+          {activeTab === 'claims' && (
+            <div className="space-y-6 animate-in fade-in">
+              <div className="bg-white p-6 rounded-2xl shadow-sm border border-gray-100">
+                <div className="flex items-center justify-between mb-6">
+                  <div>
+                    <h2 className="text-xl font-serif text-gray-900">Customer Gift Claims</h2>
+                    <p className="text-sm text-gray-500">
+                      Submitted claims verified against customer Order ID and Coupon Code.
+                    </p>
+                  </div>
+                  <span className="text-sm font-semibold text-amber-800 bg-amber-50 px-3 py-1 rounded-full">
+                    Total: {giftClaims.length}
+                  </span>
+                </div>
+
+                {giftClaims.length === 0 ? (
+                  <p className="text-sm text-gray-500 py-8 text-center bg-gray-50 rounded-xl">
+                    No gift claims submitted yet.
+                  </p>
+                ) : (
+                  <div className="space-y-4">
+                    {giftClaims.map((claim) => (
+                      <div key={claim._id} className="border border-gray-100 rounded-2xl p-4 sm:p-5 bg-gray-50/40 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                        <div className="space-y-1.5">
+                          <div className="flex items-center space-x-2 flex-wrap">
+                            <span className="font-semibold text-gray-900">{claim.name}</span>
+                            <span className="text-sm text-gray-600">• {claim.phone}</span>
+                          </div>
+                          <div className="flex flex-wrap gap-2 text-xs">
+                            <span className="bg-amber-100 text-amber-900 font-semibold px-2.5 py-1 rounded-lg">
+                              Gift: {claim.gift}
+                            </span>
+                            <span className="bg-white border border-gray-200 text-gray-700 font-mono px-2.5 py-1 rounded-lg">
+                              Coupon: {claim.couponCode}
+                            </span>
+                            <span className="bg-white border border-gray-200 text-gray-700 font-mono px-2.5 py-1 rounded-lg">
+                              Order ID: {claim.orderId}
+                            </span>
+                          </div>
+                          <p className="text-xs text-gray-400">
+                            Submitted: {new Date(claim.createdAt).toLocaleString('en-IN')}
+                          </p>
+                        </div>
+
+                        <div className="flex items-center space-x-2">
+                          <select
+                            value={claim.status}
+                            onChange={(e) => handleClaimStatusChange(claim._id, e.target.value)}
+                            className={`text-xs font-semibold px-3 py-2 rounded-xl border outline-none ${
+                              claim.status === 'Delivered'
+                                ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                : claim.status === 'Approved'
+                                ? 'bg-blue-50 text-blue-700 border-blue-200'
+                                : claim.status === 'Rejected'
+                                ? 'bg-red-50 text-red-700 border-red-200'
+                                : 'bg-amber-50 text-amber-800 border-amber-200'
+                            }`}
+                          >
+                            <option value="Pending">Pending</option>
+                            <option value="Approved">Approved</option>
+                            <option value="Delivered">Delivered</option>
+                            <option value="Rejected">Rejected</option>
+                          </select>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+
+          {activeTab === 'announcements' && (
+            <div className="space-y-6 animate-in fade-in">
+              <div className="bg-white p-6 rounded-2xl shadow-sm border border-gray-100">
+                <h2 className="text-xl font-serif text-gray-900 mb-2">
+                  {editingAnnouncementId ? 'Edit Announcement' : 'Create Offer / Announcement'}
+                </h2>
+                <p className="text-sm text-gray-500 mb-6">
+                  Active announcements pop up in a centered modal 3 seconds after a customer enters the site. You can add multiple announcements with Cloudinary images.
+                </p>
+
+                <form onSubmit={handleSaveAnnouncement} className="space-y-4 mb-6 bg-gray-50/60 p-4 rounded-2xl border border-gray-100">
+                  <input
+                    type="text"
+                    required
+                    value={announcementForm.title}
+                    onChange={(e) => setAnnouncementForm((prev) => ({ ...prev, title: e.target.value }))}
+                    placeholder="Announcement title (e.g., Festival Special Offer!)"
+                    className="w-full px-4 py-2.5 border border-gray-200 rounded-xl bg-white focus:ring-2 focus:ring-amber-500 outline-none text-sm"
+                  />
+                  <textarea
+                    required
+                    rows={3}
+                    value={announcementForm.message}
+                    onChange={(e) => setAnnouncementForm((prev) => ({ ...prev, message: e.target.value }))}
+                    placeholder="Write your announcement or offer details..."
+                    className="w-full px-4 py-2.5 border border-gray-200 rounded-xl bg-white focus:ring-2 focus:ring-amber-500 outline-none text-sm"
+                  />
+
+                  <div className="flex flex-col sm:flex-row sm:items-center gap-3">
+                    <label className="inline-flex items-center space-x-2 px-4 py-2.5 rounded-xl border border-dashed border-amber-300 bg-amber-50/60 text-amber-800 text-sm font-medium cursor-pointer hover:bg-amber-100/70 transition">
+                      <Upload className="w-4 h-4" />
+                      <span>{announcementUploading ? 'Uploading to Cloudinary...' : 'Upload Announcement Image'}</span>
+                      <input
+                        type="file"
+                        accept="image/*"
+                        onChange={handleAnnouncementImageUpload}
+                        className="hidden"
+                        disabled={announcementUploading}
+                      />
+                    </label>
+                    {announcementForm.image && (
+                      <div className="flex items-center space-x-2">
+                        <img src={announcementForm.image} alt="Announcement preview" className="w-14 h-14 rounded-xl object-cover border border-gray-200" />
+                        <button
+                          type="button"
+                          onClick={() => setAnnouncementForm((prev) => ({ ...prev, image: '' }))}
+                          className="text-xs text-red-600 hover:underline"
+                        >
+                          Remove
+                        </button>
+                      </div>
+                    )}
+                    <label className="inline-flex items-center space-x-2 text-sm text-gray-700 sm:ml-4">
+                      <input
+                        type="checkbox"
+                        checked={announcementForm.isActive}
+                        onChange={(e) => setAnnouncementForm((prev) => ({ ...prev, isActive: e.target.checked }))}
+                        className="rounded text-amber-600 focus:ring-amber-500"
+                      />
+                      <span>Active (visible to users)</span>
+                    </label>
+                  </div>
+
+                  {announcementError && (
+                    <p className="text-sm text-red-600">{announcementError}</p>
+                  )}
+
+                  <div className="flex items-center gap-3">
+                    <button
+                      type="submit"
+                      disabled={announcementUploading}
+                      className="inline-flex items-center space-x-2 px-5 py-2.5 bg-amber-600 text-white rounded-xl font-semibold hover:bg-amber-700 transition text-sm disabled:opacity-50"
+                    >
+                      <Megaphone className="w-4 h-4" />
+                      <span>{editingAnnouncementId ? 'Update Announcement' : 'Publish Announcement'}</span>
+                    </button>
+                    {editingAnnouncementId && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setEditingAnnouncementId(null);
+                          setAnnouncementForm({ title: '', message: '', image: '', isActive: true });
+                        }}
+                        className="px-4 py-2.5 rounded-xl border border-gray-200 text-sm text-gray-600 hover:bg-gray-100"
+                      >
+                        Cancel Edit
+                      </button>
+                    )}
+                  </div>
+                </form>
+
+                {announcements.length === 0 ? (
+                  <p className="text-sm text-gray-500 py-8 text-center bg-gray-50 rounded-xl">
+                    No announcements created yet.
+                  </p>
+                ) : (
+                  <div className="space-y-3">
+                    {announcements.map((item) => (
+                      <div key={item._id} className="border border-gray-100 rounded-2xl p-4 bg-white flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                        <div className="flex items-start space-x-3">
+                          {item.image && (
+                            <img src={item.image} alt={item.title} className="w-16 h-16 rounded-xl object-cover border border-gray-200 shrink-0" />
+                          )}
+                          <div>
+                            <div className="flex items-center space-x-2 flex-wrap">
+                              <h3 className="font-semibold text-gray-900 text-sm">{item.title}</h3>
+                              <span className={`text-xs px-2 py-0.5 rounded-full font-semibold ${item.isActive ? 'bg-emerald-50 text-emerald-700' : 'bg-gray-100 text-gray-500'}`}>
+                                {item.isActive ? 'Active' : 'Hidden'}
+                              </span>
+                            </div>
+                            <p className="text-xs text-gray-600 mt-1 whitespace-pre-line">{item.message}</p>
+                          </div>
+                        </div>
+                        <div className="flex items-center space-x-2 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => handleToggleAnnouncement(item)}
+                            className="px-3 py-1.5 rounded-lg border border-gray-200 text-xs font-medium text-gray-700 hover:bg-gray-100"
+                          >
+                            {item.isActive ? 'Hide' : 'Show'}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleEditAnnouncement(item)}
+                            className="p-2 text-amber-700 hover:bg-amber-50 rounded-lg"
+                            title="Edit"
+                          >
+                            <Edit2 className="w-4 h-4" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteAnnouncement(item._id)}
+                            className="p-2 text-red-500 hover:bg-red-50 rounded-lg"
+                            title="Delete"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
             </div>
           )}

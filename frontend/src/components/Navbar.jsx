@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { ShoppingBag, Menu, ShoppingCart, X } from 'lucide-react';
+import { ShoppingBag, Menu, ShoppingCart, X, Lock } from 'lucide-react';
 import { useCart } from '../context/CartContext';
+import { getGiftClaimUnlockStatus } from '../utils/couponHelper';
 import logo from '../assets/logo.png';
 
 const Navbar = () => {
@@ -9,10 +10,12 @@ const Navbar = () => {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const location = useLocation();
   const currentPath = location.pathname;
+  const { isUnlocked: isGiftUnlocked } = getGiftClaimUnlockStatus();
 
   const navLinks = [
     { name: 'Home', path: '/' },
     { name: 'Products', path: '/offers' },
+    { name: 'Claim Gift', path: '/claim-gift' },
     { name: 'Custom Order', path: '/custom-order' },
     { name: 'About Us', path: '/about' },
     { name: 'Contact', path: '/contact' }
@@ -44,7 +47,12 @@ const Navbar = () => {
                       : 'text-gray-600 hover:text-amber-700 font-medium'
                   }`}
                 >
-                  <span>{link.name}</span>
+                  <span className="inline-flex items-center">
+                    {link.name}
+                    {link.path === '/claim-gift' && !isGiftUnlocked && (
+                      <Lock className="w-3.5 h-3.5 ml-1.5 text-amber-600" />
+                    )}
+                  </span>
                   {isActive && (
                     <span className="absolute bottom-0 left-0 w-full h-[2.5px] bg-gradient-to-r from-orange-600 via-amber-600 to-amber-500 rounded-full shadow-xs transition-all duration-300" />
                   )}
@@ -115,7 +123,12 @@ const Navbar = () => {
                       : 'text-gray-700 font-medium hover:text-amber-700 hover:bg-amber-50'
                   }`}
                 >
-                  {link.name}
+                  <span className="inline-flex items-center">
+                    {link.name}
+                    {link.path === '/claim-gift' && !isGiftUnlocked && (
+                      <Lock className="w-3.5 h-3.5 ml-1.5 text-amber-600" />
+                    )}
+                  </span>
                 </Link>
               );
             })}

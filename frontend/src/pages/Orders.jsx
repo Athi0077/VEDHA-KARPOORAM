@@ -1,10 +1,19 @@
 import { useState, useEffect } from 'react';
-import { PackageX, ShoppingBag, Truck, CreditCard, Calendar, Clock, MapPin, CheckCircle2 } from 'lucide-react';
+import { PackageX, ShoppingBag, Truck, CreditCard, Calendar, Clock, MapPin, CheckCircle2, Copy, Check, Gift } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
+import { getRemainingForCoupon } from '../utils/couponHelper';
 
 const Orders = () => {
   const navigate = useNavigate();
   const [orders, setOrders] = useState([]);
+  const [copiedKey, setCopiedKey] = useState('');
+
+  const handleCopy = (key, value) => {
+    if (!value) return;
+    navigator.clipboard.writeText(value);
+    setCopiedKey(key);
+    setTimeout(() => setCopiedKey(''), 2000);
+  };
 
   useEffect(() => {
     try {
@@ -75,10 +84,67 @@ const Orders = () => {
                 {/* Header bar of order */}
                 <div className="p-5 sm:p-6 bg-gradient-to-r from-gray-50 to-amber-50/20 border-b border-gray-100 flex flex-wrap items-center justify-between gap-4">
                   <div>
-                    <div className="flex items-center space-x-2">
+                    <div className="flex items-center space-x-2 flex-wrap gap-y-1">
                       <span className="text-xs uppercase tracking-wider text-gray-400 font-semibold">Order ID</span>
                       <span className="text-sm font-mono font-medium text-gray-800">{order._id}</span>
+                      {order._id && (
+                        <button
+                          type="button"
+                          onClick={() => handleCopy(`order-${order._id}`, order._id)}
+                          className="inline-flex items-center space-x-1 px-2 py-0.5 rounded-md bg-gray-100 hover:bg-amber-100 text-gray-600 hover:text-amber-800 text-xs transition"
+                          title="Copy Order ID"
+                        >
+                          {copiedKey === `order-${order._id}` ? (
+                            <>
+                              <Check className="w-3 h-3 text-emerald-600" />
+                              <span className="text-emerald-700">Copied</span>
+                            </>
+                          ) : (
+                            <>
+                              <Copy className="w-3 h-3" />
+                              <span>Copy</span>
+                            </>
+                          )}
+                        </button>
+                      )}
                     </div>
+                    {order.couponCode ? (
+                      <div className="flex items-center space-x-2 mt-1.5 flex-wrap gap-y-1">
+                        <span className="text-xs uppercase tracking-wider text-amber-600 font-semibold">Coupon</span>
+                        <span className="text-xs font-mono font-bold text-amber-800 bg-amber-50 px-2 py-0.5 rounded-md border border-amber-200">
+                          {order.couponCode}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => handleCopy(`coupon-${order._id}`, order.couponCode)}
+                          className="inline-flex items-center space-x-1 px-2 py-0.5 rounded-md bg-amber-50 hover:bg-amber-100 text-amber-700 text-xs transition"
+                          title="Copy Coupon Code"
+                        >
+                          {copiedKey === `coupon-${order._id}` ? (
+                            <>
+                              <Check className="w-3 h-3 text-emerald-600" />
+                              <span className="text-emerald-700">Copied</span>
+                            </>
+                          ) : (
+                            <>
+                              <Copy className="w-3 h-3" />
+                              <span>Copy</span>
+                            </>
+                          )}
+                        </button>
+                        <Link
+                          to="/claim-gift"
+                          className="inline-flex items-center space-x-1 text-xs font-semibold text-orange-700 hover:underline ml-1"
+                        >
+                          <Gift className="w-3 h-3" />
+                          <span>Claim Gift</span>
+                        </Link>
+                      </div>
+                    ) : getRemainingForCoupon(order.totalAmount) > 0 ? (
+                      <div className="mt-1.5 text-xs text-amber-800 bg-amber-50 border border-amber-200/70 rounded-md px-2.5 py-1 inline-block">
+                        Purchase ₹{getRemainingForCoupon(order.totalAmount)} more (₹350+ order) to get a Coupon Code
+                      </div>
+                    ) : null}
                     <div className="flex items-center space-x-3 text-xs text-gray-500 mt-1">
                       <span className="flex items-center">
                         <Calendar className="w-3.5 h-3.5 mr-1 text-gray-400" />

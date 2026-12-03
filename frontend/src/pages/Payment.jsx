@@ -3,6 +3,8 @@ import { useNavigate, useLocation } from 'react-router-dom';
 import { useCart } from '../context/CartContext';
 import { ShieldCheck, CheckCircle2, Loader2, Lock, ArrowLeft, Truck, CreditCard, Banknote } from 'lucide-react';
 import axios from 'axios';
+import { getRemainingForCoupon } from '../utils/couponHelper';
+import CouponPopupModal from '../components/CouponPopupModal';
 
 const RAZORPAY_KEY = import.meta.env.VITE_RAZORPAY_KEY_ID || 'rzp_live_TV7hXMB718NUCg';
 const API_BASE = import.meta.env.VITE_API_BASE_URL || 'https://vedha-karpooram.onrender.com';
@@ -17,6 +19,7 @@ const Payment = () => {
   const [isProcessing, setIsProcessing] = useState(false);
   const [paymentSuccess, setPaymentSuccess] = useState(false);
   const [orderSummary, setOrderSummary] = useState(null);
+  const [showCouponModal, setShowCouponModal] = useState(() => cartTotal > 0 && getRemainingForCoupon(cartTotal) > 0);
 
   useEffect(() => {
     // If customer details are missing, return to checkout
@@ -157,6 +160,7 @@ const Payment = () => {
             customer,
             items: cart,
             totalAmount: cartTotal,
+            couponCode: savedDbOrder?.couponCode || '',
             paymentMethod: 'Online (Razorpay)',
             paymentId: currentPaymentId,
             status: 'Paid',
@@ -235,6 +239,7 @@ const Payment = () => {
         customer,
         items: cart,
         totalAmount: cartTotal,
+        couponCode: savedDbOrder?.couponCode || '',
         paymentMethod: 'Cash on Delivery',
         paymentId: 'COD',
         status: 'Cash on Delivery',
@@ -291,6 +296,16 @@ const Payment = () => {
                 <span className="font-mono text-xs text-gray-700">{orderSummary.paymentId}</span>
               </div>
             )}
+            {orderSummary?.couponCode ? (
+              <div className="flex justify-between text-amber-800 pt-1 border-t border-gray-200">
+                <span className="font-semibold">Coupon Code:</span>
+                <span className="font-mono font-bold">{orderSummary.couponCode}</span>
+              </div>
+            ) : getRemainingForCoupon(orderSummary?.totalAmount) > 0 ? (
+              <div className="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-lg p-2.5 mt-2">
+                Purchase ₹{getRemainingForCoupon(orderSummary?.totalAmount)} more (₹350+ order) to get a Coupon Code!
+              </div>
+            ) : null}
           </div>
 
           <p className="text-sm text-gray-400">Saved to your device & redirecting to My Orders...</p>
@@ -301,6 +316,11 @@ const Payment = () => {
 
   return (
     <div className="py-12 bg-gray-50 min-h-screen flex items-center justify-center animate-in fade-in">
+      <CouponPopupModal
+        isOpen={showCouponModal}
+        totalAmount={cartTotal}
+        onClose={() => setShowCouponModal(false)}
+      />
       <div className="max-w-lg w-full px-4">
         <button
           onClick={() => navigate('/checkout')}
