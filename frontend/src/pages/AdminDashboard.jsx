@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
-import { Plus, Edit2, Trash2, Package, ListOrdered, LogOut, Banknote, Copy, Check, Sparkles, Gift, CheckCircle, Calendar, Clock, Ticket, Megaphone, Upload } from 'lucide-react';
+import { Plus, Edit2, Trash2, Package, ListOrdered, LogOut, Banknote, Copy, Check, Sparkles, Gift, CheckCircle, Calendar, Clock, Ticket, Megaphone, Upload, Truck } from 'lucide-react';
 import { API_BASE_URL } from '../utils/api';
 
 const AdminDashboard = () => {
@@ -49,6 +49,10 @@ const AdminDashboard = () => {
   const [editingAnnouncementId, setEditingAnnouncementId] = useState(null);
   const [announcementUploading, setAnnouncementUploading] = useState(false);
   const [announcementError, setAnnouncementError] = useState('');
+
+  // Delivery Charge state
+  const [deliveryChargeInput, setDeliveryChargeInput] = useState('0');
+  const [deliverySaved, setDeliverySaved] = useState(false);
   
   const [uploading, setUploading] = useState(false);
   const navigate = useNavigate();
@@ -65,6 +69,7 @@ const AdminDashboard = () => {
       fetchGiftOptions();
       fetchGiftClaims();
       fetchAnnouncements();
+      fetchDeliverySetting();
     }
   }, [navigate]);
 
@@ -342,6 +347,28 @@ const AdminDashboard = () => {
       fetchAnnouncements();
     } catch (err) {
       console.error('Failed to delete announcement:', err);
+    }
+  };
+
+  const fetchDeliverySetting = async () => {
+    try {
+      const res = await axios.get(`${API_BASE_URL}/api/settings/delivery`);
+      setDeliveryChargeInput(String(res.data?.deliveryCharge ?? 0));
+    } catch (err) {
+      console.error('Failed to load delivery charge:', err);
+    }
+  };
+
+  const handleSaveDeliveryCharge = async (e) => {
+    e.preventDefault();
+    try {
+      const val = Number(deliveryChargeInput) || 0;
+      await axios.post(`${API_BASE_URL}/api/settings/delivery`, { deliveryCharge: val });
+      setDeliverySaved(true);
+      setTimeout(() => setDeliverySaved(false), 3000);
+    } catch (err) {
+      console.error('Failed to save delivery charge:', err);
+      alert(err.response?.data?.error || 'Failed to save delivery charge');
     }
   };
 
@@ -740,6 +767,13 @@ const AdminDashboard = () => {
           >
             <Megaphone className="w-5 h-5 text-amber-700" />
             <span>Announcements</span>
+          </button>
+          <button 
+            onClick={() => setActiveTab('delivery')}
+            className={`w-full flex items-center space-x-3 px-4 py-3 rounded-xl font-medium transition-colors ${activeTab === 'delivery' ? 'bg-amber-100 text-amber-900 font-semibold' : 'bg-white text-gray-600 hover:bg-gray-50 border border-gray-100'}`}
+          >
+            <Truck className="w-5 h-5 text-amber-700" />
+            <span>Delivery Charge</span>
           </button>
         </div>
 
@@ -1173,7 +1207,12 @@ const AdminDashboard = () => {
                             </span>
                           </td>
                           <td className="py-3.5 px-3 font-bold text-amber-950 whitespace-nowrap">
-                            ₹{order.totalAmount}
+                            <div>₹{order.totalAmount}</div>
+                            {Number(order.deliveryCharge) > 0 && (
+                              <div className="text-[11px] font-normal text-gray-500">
+                                Product ₹{order.subtotal ?? (Number(order.totalAmount) - Number(order.deliveryCharge))} + Delivery ₹{order.deliveryCharge}
+                              </div>
+                            )}
                           </td>
                           <td className="py-3.5 px-3 whitespace-nowrap">
                             <select
@@ -1762,6 +1801,48 @@ const AdminDashboard = () => {
                     ))}
                   </div>
                 )}
+              </div>
+            </div>
+          )}
+
+          {activeTab === 'delivery' && (
+            <div className="space-y-6 animate-in fade-in">
+              <div className="bg-white p-6 rounded-2xl shadow-sm border border-gray-100 max-w-xl">
+                <h2 className="text-xl font-serif text-gray-900 mb-2">Delivery Charge Settings</h2>
+                <p className="text-sm text-gray-500 mb-6">
+                  Set the delivery charge added to customer orders. Set to <span className="font-semibold">0</span> for Free Delivery.
+                </p>
+                <form onSubmit={handleSaveDeliveryCharge} className="space-y-4">
+                  <div>
+                    <label className="block text-sm font-semibold text-gray-700 mb-1.5">
+                      Delivery Charge (₹)
+                    </label>
+                    <input
+                      type="number"
+                      min="0"
+                      required
+                      value={deliveryChargeInput}
+                      onChange={(e) => setDeliveryChargeInput(e.target.value)}
+                      placeholder="e.g., 40 or 0 for Free"
+                      className="w-full px-4 py-2.5 border border-gray-200 rounded-xl focus:ring-2 focus:ring-amber-500 outline-none text-sm"
+                    />
+                  </div>
+                  <div className="flex items-center space-x-3">
+                    <button
+                      type="submit"
+                      className="inline-flex items-center space-x-2 px-5 py-2.5 bg-amber-600 text-white rounded-xl font-semibold hover:bg-amber-700 transition text-sm"
+                    >
+                      <Truck className="w-4 h-4" />
+                      <span>Save Delivery Charge</span>
+                    </button>
+                    {deliverySaved && (
+                      <span className="text-sm font-medium text-emerald-600 flex items-center space-x-1">
+                        <CheckCircle className="w-4 h-4" />
+                        <span>Saved!</span>
+                      </span>
+                    )}
+                  </div>
+                </form>
               </div>
             </div>
           )}

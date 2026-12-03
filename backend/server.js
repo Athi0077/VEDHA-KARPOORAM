@@ -57,6 +57,8 @@ const OrderSchema = new mongoose.Schema({
     pincode: String
   },
   items: Array,
+  subtotal: Number,
+  deliveryCharge: { type: Number, default: 0 },
   totalAmount: Number,
   customerId: String,
   couponCode: String,
@@ -118,6 +120,12 @@ const AnnouncementSchema = new mongoose.Schema({
   createdAt: { type: Date, default: Date.now }
 });
 const Announcement = mongoose.model('Announcement', AnnouncementSchema);
+
+const DeliverySettingSchema = new mongoose.Schema({
+  deliveryCharge: { type: Number, default: 0 },
+  updatedAt: { type: Date, default: Date.now }
+});
+const DeliverySetting = mongoose.model('DeliverySetting', DeliverySettingSchema);
 
 // Admin Login Route
 app.post('/api/admin/login', (req, res) => {
@@ -316,6 +324,8 @@ app.post('/api/payment/verify', async (req, res) => {
     const newOrder = new Order({
       customer: orderData?.customer,
       items: orderData?.items,
+      subtotal: orderData?.subtotal !== undefined ? Number(orderData.subtotal) : orderTotal,
+      deliveryCharge: orderData?.deliveryCharge !== undefined ? Number(orderData.deliveryCharge) : 0,
       totalAmount: orderData?.totalAmount,
       customerId: orderData?.customerId || generateCustomerId(),
       ...(couponCode ? { couponCode } : {}),
@@ -631,6 +641,39 @@ app.delete('/api/announcements/:id', async (req, res) => {
     res.json({ message: 'Announcement deleted' });
   } catch (err) {
     res.status(500).json({ error: err.message });
+  }
+});
+
+// Delivery Charge Settings Routes
+app.get('/api/settings/delivery', async (req, res) => {
+  try {
+    let setting = await DeliverySetting.findOne();
+    if (!setting) {
+      setting = await DeliverySetting.create({ deliveryCharge: 0 });
+    }
+    res.json({ deliveryCharge: Number(setting.deliveryCharge) || 0 });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.post('/api/settings/delivery', async (req, res) => {
+  try {
+    const parsed = Number(req.body.deliveryCharge);
+    if (Number.isNaN(parsed) || parsed < 0) {
+      return res.status(400).json({ error: 'Delivery charge must be a non-negative number.' });
+    }
+    let setting = await DeliverySetting.findOne();
+    if (setting) {
+      setting.deliveryCharge = parsed;
+      setting.updatedAt = new Date();
+      await setting.save();
+    } else {
+      setting = await DeliverySetting.create({ deliveryCharge: parsed });
+    }
+    res.json({ success: true, deliveryCharge: setting.deliveryCharge });
+  } catch (err) {
+    res.status(400).json({ error: err.message });
   }
 });
 

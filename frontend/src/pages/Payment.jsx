@@ -5,12 +5,15 @@ import { ShieldCheck, CheckCircle2, Loader2, Lock, ArrowLeft, Truck, CreditCard,
 import axios from 'axios';
 import { getRemainingForCoupon } from '../utils/couponHelper';
 import CouponPopupModal from '../components/CouponPopupModal';
+import { useDeliveryCharge } from '../hooks/useDeliveryCharge';
 
 const RAZORPAY_KEY = import.meta.env.VITE_RAZORPAY_KEY_ID || 'rzp_live_TV7hXMB718NUCg';
 const API_BASE = import.meta.env.VITE_API_BASE_URL || 'https://vedha-karpooram.onrender.com';
 
 const Payment = () => {
   const { cart, cartTotal, clearCart } = useCart();
+  const { deliveryCharge } = useDeliveryCharge();
+  const finalTotal = cartTotal + deliveryCharge;
   const navigate = useNavigate();
   const location = useLocation();
   const customer = location.state?.customer;
@@ -82,7 +85,7 @@ const Payment = () => {
     let effectiveKey = RAZORPAY_KEY;
     try {
       const orderRes = await axios.post(`${API_BASE}/api/payment/create-order`, {
-        amount: cartTotal
+        amount: finalTotal
       });
       if (orderRes.data && orderRes.data.orderId) {
         rzpOrderId = orderRes.data.orderId;
@@ -96,7 +99,7 @@ const Payment = () => {
 
     const options = {
       key: effectiveKey,
-      amount: Math.round(cartTotal * 100),
+      amount: Math.round(finalTotal * 100),
       currency: 'INR',
       name: 'VEDHA DEVOTIONAL MART',
       description: 'Pure Camphor Products Order',
@@ -127,7 +130,9 @@ const Payment = () => {
           const orderPayload = {
             customer,
             items: cart,
-            totalAmount: cartTotal,
+            subtotal: cartTotal,
+            deliveryCharge,
+            totalAmount: finalTotal,
             status: 'Paid',
             paymentMethod: 'Online (Razorpay)',
             paymentId: currentPaymentId,
@@ -159,7 +164,9 @@ const Payment = () => {
             _id: savedDbOrder?._id || `RZP-${Date.now()}`,
             customer,
             items: cart,
-            totalAmount: cartTotal,
+            subtotal: cartTotal,
+            deliveryCharge,
+            totalAmount: finalTotal,
             couponCode: savedDbOrder?.couponCode || '',
             paymentMethod: 'Online (Razorpay)',
             paymentId: currentPaymentId,
@@ -219,7 +226,9 @@ const Payment = () => {
       const orderPayload = {
         customer,
         items: cart,
-        totalAmount: cartTotal,
+        subtotal: cartTotal,
+        deliveryCharge,
+        totalAmount: finalTotal,
         paymentMethod: 'Cash on Delivery',
         status: 'Cash on Delivery',
         paymentId: 'COD'
@@ -238,7 +247,9 @@ const Payment = () => {
         _id: savedDbOrder?._id || `COD-${Date.now()}`,
         customer,
         items: cart,
-        totalAmount: cartTotal,
+        subtotal: cartTotal,
+        deliveryCharge,
+        totalAmount: finalTotal,
         couponCode: savedDbOrder?.couponCode || '',
         paymentMethod: 'Cash on Delivery',
         paymentId: 'COD',
@@ -287,7 +298,17 @@ const Payment = () => {
               <span className="font-semibold text-amber-900">{orderSummary?.paymentMethod}</span>
             </div>
             <div className="flex justify-between text-gray-600">
-              <span>Total Amount:</span>
+              <span>Product Price:</span>
+              <span className="font-medium text-gray-900">₹{orderSummary?.subtotal ?? orderSummary?.totalAmount}</span>
+            </div>
+            <div className="flex justify-between text-gray-600">
+              <span>Delivery Charge:</span>
+              <span className="font-medium text-gray-900">
+                {Number(orderSummary?.deliveryCharge) > 0 ? `₹${orderSummary.deliveryCharge}` : 'Free'}
+              </span>
+            </div>
+            <div className="flex justify-between text-gray-600 pt-1 border-t border-gray-200">
+              <span className="font-semibold text-gray-900">Total Price:</span>
               <span className="font-bold text-gray-900">₹{orderSummary?.totalAmount}</span>
             </div>
             {orderSummary?.paymentId && orderSummary.paymentId !== 'COD' && (
@@ -354,12 +375,24 @@ const Payment = () => {
           )}
 
           {/* Total Amount Box */}
-          <div className="bg-gray-50 rounded-2xl p-4 mb-6 border border-gray-100 flex items-center justify-between">
-            <div className="text-left">
-              <p className="text-xs uppercase tracking-wider text-gray-500 font-medium">Total Amount</p>
-              <p className="text-xs text-gray-400">Including all taxes</p>
+          <div className="bg-gray-50 rounded-2xl p-4 mb-6 border border-gray-100 space-y-2 text-sm">
+            <div className="flex justify-between text-gray-600">
+              <span>Product Price</span>
+              <span className="font-medium text-gray-900">₹{cartTotal}</span>
             </div>
-            <p className="text-3xl font-bold text-amber-950">₹{cartTotal}</p>
+            <div className="flex justify-between text-gray-600">
+              <span>Delivery Charge</span>
+              <span className={deliveryCharge > 0 ? 'font-medium text-gray-900' : 'text-green-600 font-medium'}>
+                {deliveryCharge > 0 ? `₹${deliveryCharge}` : 'Free'}
+              </span>
+            </div>
+            <div className="border-t border-gray-200 pt-2 flex items-center justify-between">
+              <div className="text-left">
+                <p className="text-xs uppercase tracking-wider text-gray-500 font-medium">Total Price</p>
+                <p className="text-xs text-gray-400">Including all taxes</p>
+              </div>
+              <p className="text-3xl font-bold text-amber-950">₹{finalTotal}</p>
+            </div>
           </div>
 
           {/* Payment Method Selector */}
@@ -450,7 +483,7 @@ const Payment = () => {
               ) : (
                 <>
                   <Lock className="w-4 h-4" />
-                  <span>Pay ₹{cartTotal} with Razorpay</span>
+                  <span>Pay ₹{finalTotal} with Razorpay</span>
                 </>
               )}
             </button>
@@ -468,7 +501,7 @@ const Payment = () => {
               ) : (
                 <>
                   <Truck className="w-4 h-4" />
-                  <span>Place Order with Cash on Delivery (₹{cartTotal})</span>
+                  <span>Place Order with Cash on Delivery (₹{finalTotal})</span>
                 </>
               )}
             </button>

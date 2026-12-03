@@ -2,9 +2,12 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useCart } from '../context/CartContext';
 import { ShieldCheck, MapPin } from 'lucide-react';
+import { useDeliveryCharge } from '../hooks/useDeliveryCharge';
 
 const Checkout = () => {
   const { cartTotal } = useCart();
+  const { deliveryCharge } = useDeliveryCharge();
+  const finalTotal = cartTotal + deliveryCharge;
   const navigate = useNavigate();
   const [formData, setFormData] = useState(() => {
     try {
@@ -90,10 +93,15 @@ const Checkout = () => {
               </div>
             </div>
 
-            <div className="pt-6 border-t border-gray-100 flex items-center justify-between">
-              <div className="flex flex-col">
-                <span className="text-gray-500 text-sm">Amount to Pay</span>
-                <span className="text-2xl font-bold text-amber-900">₹{cartTotal}</span>
+            <div className="pt-6 border-t border-gray-100 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div className="flex flex-col space-y-0.5">
+                <div className="text-xs text-gray-500 flex items-center space-x-3">
+                  <span>Product: <strong className="text-gray-800">₹{cartTotal}</strong></span>
+                  <span>•</span>
+                  <span>Delivery: <strong className="text-gray-800">{deliveryCharge > 0 ? `₹${deliveryCharge}` : 'Free'}</strong></span>
+                </div>
+                <span className="text-gray-500 text-sm">Total Amount to Pay</span>
+                <span className="text-2xl font-bold text-amber-900">₹{finalTotal}</span>
               </div>
               <button type="submit" className="bg-amber-800 hover:bg-amber-900 text-white py-3 px-8 rounded-xl font-medium shadow-md hover:shadow-lg transition-all flex items-center space-x-2">
                 <span>Proceed to Payment</span>

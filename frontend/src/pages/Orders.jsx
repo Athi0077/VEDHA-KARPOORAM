@@ -241,8 +241,18 @@ const Orders = () => {
                   )}
 
                   <div className="text-right flex items-center sm:flex-col sm:items-end justify-between border-t sm:border-t-0 pt-3 sm:pt-0">
-                    <span className="text-xs text-gray-500 uppercase tracking-wider">Total Paid / Due</span>
-                    <span className="text-2xl font-bold text-amber-950">₹{order.totalAmount}</span>
+                    <div className="text-xs text-gray-500 space-y-0.5 sm:text-right text-left">
+                      <div>
+                        Product Price: <span className="font-medium text-gray-800">₹{order.subtotal ?? (Number(order.totalAmount) - (Number(order.deliveryCharge) || 0))}</span>
+                      </div>
+                      <div>
+                        Delivery Charge: <span className="font-medium text-gray-800">{Number(order.deliveryCharge) > 0 ? `₹${order.deliveryCharge}` : 'Free'}</span>
+                      </div>
+                    </div>
+                    <div className="mt-1 sm:text-right">
+                      <span className="text-xs text-gray-500 uppercase tracking-wider block">Total Price</span>
+                      <span className="text-2xl font-bold text-amber-950">₹{order.totalAmount}</span>
+                    </div>
                   </div>
                 </div>
               </div>

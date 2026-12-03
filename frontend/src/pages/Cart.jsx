@@ -1,9 +1,12 @@
 import { Link, useNavigate } from 'react-router-dom';
 import { useCart } from '../context/CartContext';
 import { Trash2, Plus, Minus, ArrowRight, ShoppingBag } from 'lucide-react';
+import { useDeliveryCharge } from '../hooks/useDeliveryCharge';
 
 const Cart = () => {
   const { cart, removeFromCart, updateQuantity, cartTotal } = useCart();
+  const { deliveryCharge } = useDeliveryCharge();
+  const finalTotal = cartTotal + deliveryCharge;
   const navigate = useNavigate();
 
   if (cart.length === 0) {
@@ -67,16 +70,20 @@ const Cart = () => {
               
               <div className="space-y-4 text-sm text-gray-600 mb-6">
                 <div className="flex justify-between">
-                  <span>Subtotal</span>
+                  <span>Product Price</span>
                   <span className="font-medium text-gray-900">₹{cartTotal}</span>
                 </div>
                 <div className="flex justify-between">
-                  <span>Shipping</span>
-                  <span className="text-green-600 font-medium">Free</span>
+                  <span>Delivery Charge</span>
+                  {deliveryCharge > 0 ? (
+                    <span className="font-medium text-gray-900">₹{deliveryCharge}</span>
+                  ) : (
+                    <span className="text-green-600 font-medium">Free</span>
+                  )}
                 </div>
                 <div className="border-t border-gray-100 pt-4 flex justify-between items-center">
-                  <span className="text-base font-medium text-gray-900">Total</span>
-                  <span className="text-2xl font-bold text-amber-900">₹{cartTotal}</span>
+                  <span className="text-base font-medium text-gray-900">Total Price</span>
+                  <span className="text-2xl font-bold text-amber-900">₹{finalTotal}</span>
                 </div>
               </div>
               
