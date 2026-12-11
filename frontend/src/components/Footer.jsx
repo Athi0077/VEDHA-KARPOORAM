@@ -46,11 +46,10 @@ const Footer = () => {
         <div>
           <h3 className="text-lg font-medium text-white mb-2 border-b border-white/25 pb-2 inline-block">Newsletter</h3>
           <p className="text-white/90 mb-4 text-sm">Subscribe to receive updates, access to exclusive deals, and more.</p>
-          <div className="flex mb-6">
+          <div className="flex">
             <input type="email" placeholder="Enter your email" className="px-4 py-2 w-full text-gray-900 bg-white rounded-l focus:outline-none focus:ring-2 focus:ring-orange-300" />
             <button className="bg-gray-950 hover:bg-black text-white px-5 py-2 rounded-r transition-colors font-medium shadow-sm">Subscribe</button>
           </div>
-          <Link to="/admin/login" className="text-xs text-white/60 hover:text-white transition-colors">Admin Access</Link>
         </div>
       </div>
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mt-12 pt-8 border-t border-white/20 text-center text-sm text-white/80">
