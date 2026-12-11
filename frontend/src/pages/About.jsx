@@ -1,3 +1,5 @@
+import { Mail, Phone } from 'lucide-react';
+
 const About = () => {
   return (
     <div className="py-20 animate-in fade-in duration-500 bg-white">
@@ -27,6 +29,20 @@ const About = () => {
             <p>
               Today, Vedha Devotional Mart stands for uncompromising quality. Our camphor is meticulously sourced and refined to ensure that every flame burns bright, clean, and fills your space with a calming, spiritual aroma.
             </p>
+
+            <div className="bg-amber-50/70 p-8 rounded-2xl border border-amber-100 mt-12">
+              <h3 className="text-2xl font-serif text-amber-900 mb-4 text-center">Contact Us</h3>
+              <div className="flex flex-col sm:flex-row items-center justify-center gap-6 text-base font-sans text-gray-700">
+                <a href="mailto:vedhadevotionalmart@gmail.com" className="flex items-center gap-2 hover:text-amber-900 transition-colors">
+                  <Mail className="w-5 h-5 text-amber-700 flex-shrink-0" />
+                  <span>vedhadevotionalmart@gmail.com</span>
+                </a>
+                <a href="tel:+918667000430" className="flex items-center gap-2 hover:text-amber-900 transition-colors">
+                  <Phone className="w-5 h-5 text-amber-700 flex-shrink-0" />
+                  <span>8667000430</span>
+                </a>
+              </div>
+            </div>
           </div>
         </div>
       </div>

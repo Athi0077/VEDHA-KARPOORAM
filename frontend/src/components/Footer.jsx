@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom';
+import { Mail, Phone } from 'lucide-react';
 import logo from '../assets/logo.png';
 import footerBackground from '../assets/footer.png';
 
@@ -22,6 +23,16 @@ const Footer = () => {
           <p className="text-white/90 mt-4 leading-relaxed font-serif italic">
             For everyday rituals.<br/>For moments that matter.
           </p>
+          <div className="mt-5 space-y-2 text-sm text-white/90">
+            <a href="mailto:vedhadevotionalmart@gmail.com" className="flex items-center gap-2 hover:text-white transition-colors">
+              <Mail className="w-4 h-4 text-orange-200 flex-shrink-0" />
+              <span>vedhadevotionalmart@gmail.com</span>
+            </a>
+            <a href="tel:+918667000430" className="flex items-center gap-2 hover:text-white transition-colors">
+              <Phone className="w-4 h-4 text-orange-200 flex-shrink-0" />
+              <span>+91 8667000430</span>
+            </a>
+          </div>
         </div>
         
         <div className="flex flex-col space-y-3">
