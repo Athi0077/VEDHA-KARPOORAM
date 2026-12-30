@@ -43,7 +43,14 @@ const ProductSchema = new mongoose.Schema({
   originalPrice: { type: Number },
   image: { type: String, required: true },
   bulletPoints: { type: [String], default: [] },
-  weightVariants: { type: [WeightVariantSchema], default: [] }
+  weightVariants: { type: [WeightVariantSchema], default: [] },
+  religion: {
+    type: String,
+    enum: ['hindu', 'muslim', 'christian', 'all'],
+    default: 'hindu',
+    lowercase: true,
+    trim: true
+  }
 });
 const Product = mongoose.model('Product', ProductSchema);
 
@@ -162,9 +169,35 @@ app.post('/api/upload', upload.single('image'), (req, res) => {
 });
 
 // Products Routes
+const ALLOWED_RELIGIONS = ['hindu', 'muslim', 'christian', 'all'];
+const normalizeReligion = (value) => {
+  const normalized = String(value || '').trim().toLowerCase();
+  return ALLOWED_RELIGIONS.includes(normalized) ? normalized : 'hindu';
+};
+
 app.get('/api/products', async (req, res) => {
   try {
-    const products = await Product.find();
+    const requested = String(req.query.religion || '').trim().toLowerCase();
+    let filter = {};
+    if (requested === 'hindu') {
+      filter = {
+        $or: [
+          { religion: 'hindu' },
+          { religion: 'all' },
+          { religion: { $exists: false } },
+          { religion: null },
+          { religion: '' }
+        ]
+      };
+    } else if (requested === 'muslim' || requested === 'christian') {
+      filter = {
+        $or: [
+          { religion: requested },
+          { religion: 'all' }
+        ]
+      };
+    }
+    const products = await Product.find(filter);
     res.json(products);
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -173,7 +206,11 @@ app.get('/api/products', async (req, res) => {
 
 app.post('/api/products', async (req, res) => {
   try {
-    const newProduct = new Product(req.body);
+    const payload = {
+      ...req.body,
+      religion: normalizeReligion(req.body.religion)
+    };
+    const newProduct = new Product(payload);
     await newProduct.save();
     res.status(201).json(newProduct);
   } catch (err) {
@@ -183,7 +220,11 @@ app.post('/api/products', async (req, res) => {
 
 app.put('/api/products/:id', async (req, res) => {
   try {
-    const updatedProduct = await Product.findByIdAndUpdate(req.params.id, req.body, { new: true });
+    const payload = {
+      ...req.body,
+      ...(req.body.religion !== undefined ? { religion: normalizeReligion(req.body.religion) } : {})
+    };
+    const updatedProduct = await Product.findByIdAndUpdate(req.params.id, payload, { new: true });
     res.json(updatedProduct);
   } catch (err) {
     res.status(400).json({ error: err.message });

@@ -21,6 +21,8 @@ import {
   Truck
 } from 'lucide-react';
 import { useCart } from '../context/CartContext';
+import { useReligion } from '../context/ReligionContext';
+import { matchesReligion, RELIGIONS } from '../utils/religionConfig';
 import {
   getProductVariants,
   getSelectedVariant,
@@ -31,6 +33,8 @@ import {
 const Offers = () => {
   const navigate = useNavigate();
   const { addToCart } = useCart();
+  const { activeReligion, theme: religionTheme } = useReligion();
+  const ActiveReligionIcon = (RELIGIONS.find((r) => r.id === activeReligion) || RELIGIONS[0]).icon;
   const [addedItems, setAddedItems] = useState({});
   const [selectedWeights, setSelectedWeights] = useState({});
   const [products, setProducts] = useState([]);
@@ -151,39 +155,40 @@ const Offers = () => {
     navigate('/checkout');
   };
 
-  // Filter products by search query only
+  // Filter products by active religion (plus 'all') and search query
   const filteredProducts = useMemo(() => {
-    if (!searchQuery.trim()) return products;
+    const byReligion = products.filter((p) => matchesReligion(p, activeReligion));
+    if (!searchQuery.trim()) return byReligion;
     const q = searchQuery.toLowerCase();
-    return products.filter(
+    return byReligion.filter(
       p => p.name?.toLowerCase().includes(q) || p.description?.toLowerCase().includes(q)
     );
-  }, [products, searchQuery]);
+  }, [products, activeReligion, searchQuery]);
 
   return (
-    <div className="py-10 sm:py-16 md:py-20 animate-in fade-in duration-500 bg-[#fffdf7] min-h-screen">
+    <div className={`py-10 sm:py-16 md:py-20 animate-in fade-in duration-500 ${religionTheme.pageBg} min-h-screen transition-colors duration-300`}>
       <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8">
         {/* Header Section */}
         <div className="text-center mb-6 sm:mb-10 max-w-2xl mx-auto">
           <div className="inline-flex items-center space-x-2 bg-gradient-to-r from-orange-100 to-amber-100 text-orange-900 border border-orange-200/80 px-3.5 py-1.5 rounded-full text-xs sm:text-sm font-semibold mb-3 sm:mb-4 shadow-xs">
-            <Flame className="w-4 h-4 text-orange-600 fill-orange-500" />
-            <span>Grand Festive Celebration Deals</span>
+            <ActiveReligionIcon className="w-4 h-4 text-orange-600" />
+            <span>{religionTheme.offersBadge}</span>
           </div>
           <h1 className="text-3xl sm:text-4xl md:text-5xl font-serif text-amber-950 mb-3 tracking-tight">
-            Celebration Offers
+            {religionTheme.offersTitle}
           </h1>
           <p className="text-xs sm:text-sm md:text-base text-gray-600 leading-relaxed px-4">
-            Discover our exclusive collection of pure, fragrant camphor products at festive celebration prices.
+            {religionTheme.offersSubtitle}
           </p>
         </div>
 
-        {/* Search Bar Only (No Filters) */}
+        {/* Search Bar */}
         <div className="max-w-2xl mx-auto mb-6 sm:mb-8">
           <div className="relative w-full">
             <Search className="w-4 h-4 text-gray-400 absolute left-4 top-1/2 -translate-y-1/2" />
             <input
               type="text"
-              placeholder="Search festive offers & camphor products..."
+              placeholder={religionTheme.offersSearchPlaceholder}
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               className="w-full pl-11 pr-10 py-2.5 sm:py-3 rounded-2xl border border-gray-200 bg-white focus:bg-white focus:outline-none focus:ring-2 focus:ring-amber-500 text-xs sm:text-sm shadow-xs transition-all"
@@ -204,25 +209,28 @@ const Offers = () => {
         {loading ? (
           <div className="flex flex-col items-center justify-center py-20 text-amber-800 space-y-3">
             <div className="w-10 h-10 border-3 border-orange-600 border-t-transparent rounded-full animate-spin"></div>
-            <p className="text-sm font-medium">Loading celebration offers...</p>
+            <p className="text-sm font-medium">Loading {religionTheme.label} offers...</p>
           </div>
         ) : filteredProducts.length === 0 ? (
           <div className="text-center bg-white p-10 rounded-3xl shadow-sm border border-amber-100 max-w-md mx-auto text-gray-500">
-            <Package className="w-12 h-12 text-amber-700/60 mx-auto mb-3" />
-            <h3 className="text-lg font-serif text-amber-950 font-semibold mb-1">No offers found</h3>
+            <div className="w-14 h-14 rounded-2xl bg-amber-100 flex items-center justify-center mx-auto mb-3">
+              <ActiveReligionIcon className="w-7 h-7 text-amber-800" />
+            </div>
+            <h3 className="text-lg font-serif text-amber-950 font-semibold mb-1">
+              {searchQuery ? 'No matching products' : religionTheme.emptyTitle}
+            </h3>
             <p className="text-sm text-gray-500 mb-4">
-              {searchQuery ? `No offers match "${searchQuery}".` : 'No products match the selected filter.'}
+              {searchQuery ? `No offers match "${searchQuery}".` : religionTheme.emptySubtitle}
             </p>
-            <button
-              onClick={() => {
-                setSearchQuery('');
-                setActiveFilter('all');
-              }}
-              className="text-sm text-amber-800 font-semibold hover:underline inline-flex items-center"
-            >
-              <RotateCcw className="w-3.5 h-3.5 mr-1" />
-              Reset filters & search
-            </button>
+            {searchQuery && (
+              <button
+                onClick={() => setSearchQuery('')}
+                className="text-sm text-amber-800 font-semibold hover:underline inline-flex items-center"
+              >
+                <RotateCcw className="w-3.5 h-3.5 mr-1" />
+                Clear search
+              </button>
+            )}
           </div>
         ) : (
           <div className="space-y-3 sm:space-y-4">

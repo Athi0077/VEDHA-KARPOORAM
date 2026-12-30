@@ -19,6 +19,8 @@ import {
 } from 'lucide-react';
 import axios from 'axios';
 import { useCart } from '../context/CartContext';
+import { useReligion } from '../context/ReligionContext';
+import { matchesReligion, RELIGIONS } from '../utils/religionConfig';
 import {
   getProductVariants,
   getSelectedVariant,
@@ -286,8 +288,11 @@ const BRAND_PILLARS = [
 const Home = () => {
   const navigate = useNavigate();
   const { addToCart } = useCart();
+  const { activeReligion, theme: religionTheme } = useReligion();
 
-  const [products, setProducts] = useState(INITIAL_PRODUCTS);
+  const [allProducts, setAllProducts] = useState(
+    INITIAL_PRODUCTS.map((p) => ({ ...p, religion: p.religion || 'hindu' }))
+  );
   const [addedItems, setAddedItems] = useState({});
   const [selectedWeights, setSelectedWeights] = useState({});
   const [activeHeroIndex, setActiveHeroIndex] = useState(0);
@@ -297,6 +302,17 @@ const Home = () => {
 
   // Brand 5-Card Marquee Selected Indicator State
   const [brandCardIndex, setBrandCardIndex] = useState(0);
+
+  const activeCategories = religionTheme.categories || CATEGORIES;
+  const activePillars = religionTheme.pillars || BRAND_PILLARS;
+  const ActiveReligionIcon = (RELIGIONS.find((r) => r.id === activeReligion) || RELIGIONS[0]).icon;
+
+  // Reset UI selections when switching religion store
+  useEffect(() => {
+    setActiveHeroIndex(0);
+    setSelectedFilter('All');
+    setBrandCardIndex(0);
+  }, [activeReligion]);
 
   // Fetch live products from backend to ensure freshness
   useEffect(() => {
@@ -308,8 +324,8 @@ const Home = () => {
           // Merge with predefined categories & badges for rich presentation
           const enriched = res.data.map(p => {
             const lower = (p.name || '').toLowerCase();
-            let category = "Pooja Essentials";
-            let badge = "Pure & Natural";
+            let category = p.category || "Devotional Essentials";
+            let badge = p.badge || "Pure & Natural";
 
             if (lower.includes('karpuram') || lower.includes('camphor')) {
               category = "Camphor";
@@ -332,6 +348,36 @@ const Home = () => {
             } else if (lower.includes('santhanam') || lower.includes('sandhanam') || lower.includes('sandal')) {
               category = "Sandhanam";
               badge = "Pure Sandal";
+            } else if (lower.includes('attar') || lower.includes('oudh') || lower.includes('oud') || lower.includes('perfume')) {
+              category = "Attar";
+              badge = "Alcohol-Free";
+            } else if (lower.includes('bakhoor')) {
+              category = "Bakhoor";
+              badge = "Rich Aroma";
+            } else if (lower.includes('janamaz') || lower.includes('prayer mat')) {
+              category = "Prayer Mat";
+              badge = "Comfort Prayer";
+            } else if (lower.includes('tasbeeh')) {
+              category = "Tasbeeh";
+              badge = "Handcrafted";
+            } else if (lower.includes('miswak')) {
+              category = "Miswak";
+              badge = "Natural Care";
+            } else if (lower.includes('candle')) {
+              category = "Candle";
+              badge = "Clean Flame";
+            } else if (lower.includes('rosary')) {
+              category = "Rosary";
+              badge = "Handcrafted";
+            } else if (lower.includes('frankincense')) {
+              category = "Frankincense";
+              badge = "Pure Resin";
+            } else if (lower.includes('oil')) {
+              category = "Oil";
+              badge = "Sacred Blend";
+            } else if (lower.includes('cross')) {
+              category = "Cross";
+              badge = "Handcrafted";
             }
 
             return {
@@ -342,7 +388,7 @@ const Home = () => {
               reviews: p.reviews || 820
             };
           });
-          setProducts(enriched);
+          setAllProducts(enriched);
         }
       } catch (err) {
         console.warn('Backend unavailable, using initial verified products:', err);
@@ -353,6 +399,12 @@ const Home = () => {
     return () => { isMounted = false; };
   }, []);
 
+  // Products belonging to the currently active religion (plus 'all')
+  const products = useMemo(
+    () => allProducts.filter((p) => matchesReligion(p, activeReligion)),
+    [allProducts, activeReligion]
+  );
+
   // Auto-cycle hero featured item every 4.5 seconds
   useEffect(() => {
     if (products.length <= 1) return;
@@ -362,7 +414,7 @@ const Home = () => {
     return () => clearInterval(interval);
   }, [products.length]);
 
-  const activeHeroProduct = products[activeHeroIndex] || products[0];
+  const activeHeroProduct = products[activeHeroIndex] || products[0] || null;
 
   // Add to cart handler with visual feedback
   const handleAddToCart = (product, e) => {
@@ -402,52 +454,38 @@ const Home = () => {
     if (selectedFilter === 'Powders') {
       return products.filter(p => ['Kungumam', 'Manjal', 'Thiruneeru', 'Sandhanam'].includes(p.category));
     }
-    return products.filter(p => p.category === selectedFilter);
+    const key = selectedFilter.toLowerCase();
+    return products.filter(
+      p =>
+        p.category === selectedFilter ||
+        (p.category || '').toLowerCase().includes(key) ||
+        (p.name || '').toLowerCase().includes(key) ||
+        (p.description || '').toLowerCase().includes(key)
+    );
   }, [products, selectedFilter]);
 
   // Combo pack reference for promotional banner
   const comboProduct = products.find(p => 
     p.name?.toLowerCase().includes('all in one') || 
-    p.category === 'Combo Packs'
-  ) || products[1] || products[0];
+    p.category === 'Combo Packs' ||
+    p.name?.toLowerCase().includes('combo') ||
+    p.name?.toLowerCase().includes('gift')
+  ) || products[1] || products[0] || null;
+
+  const filterTabs = useMemo(() => {
+    if (activeReligion === 'hindu') {
+      return ['All', 'Camphor', 'Powders', 'Sambrani', 'Combo Packs'];
+    }
+    return ['All', ...activeCategories.slice(0, 4).map((c) => c.filterKey)];
+  }, [activeReligion, activeCategories]);
 
   return (
-    <div className="bg-[#FFFDF7] min-h-screen text-amber-950 font-sans selection:bg-amber-200 selection:text-amber-900">
+    <div className={`${religionTheme.pageBg} min-h-screen text-amber-950 font-sans selection:bg-amber-200 selection:text-amber-900 transition-colors duration-300`}>
       
       {/* ============================================================== */}
-      {/* 1. TOP AUSPICIOUS NOTICE BAR                                  */}
+      {/* 1. HERO SECTION (Switcher Bar sits directly above from App.jsx)*/}
       {/* ============================================================== */}
-      <div className="bg-gradient-to-r from-[#882400] via-[#c2410c] to-[#9a3412] text-amber-50 text-xs sm:text-sm py-2 px-4 shadow-xs">
-        <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2 text-center sm:text-left">
-          <div className="flex items-center justify-center space-x-2 mx-auto sm:mx-0">
-            <span className="flex h-2 w-2 relative">
-              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-300 opacity-75"></span>
-              <span className="relative inline-flex rounded-full h-2 w-2 bg-amber-400"></span>
-            </span>
-            <span className="font-medium tracking-wide">
-              Traditional Temple-Grade Purity • 100% Authentic Devotional Essentials
-            </span>
-          </div>
-          <div className="hidden md:flex items-center space-x-4 text-xs font-semibold text-amber-200/90">
-            <span className="flex items-center gap-1">
-              <ShieldCheck className="w-3.5 h-3.5 text-amber-300" /> Sanctified & Natural
-            </span>
-            <span>•</span>
-            <span className="flex items-center gap-1">
-              <Truck className="w-3.5 h-3.5 text-amber-300" /> Fast Delivery Across India
-            </span>
-            <span>•</span>
-            <Link to="/custom-order" className="text-amber-100 hover:text-white underline decoration-amber-300">
-              Custom Pooja Packs Available
-            </Link>
-          </div>
-        </div>
-      </div>
-
-      {/* ============================================================== */}
-      {/* 2. HERO SECTION                                                */}
-      {/* ============================================================== */}
-      <section className="relative overflow-hidden bg-gradient-to-b from-[#FFF7ED] via-[#FFFDF7] to-[#FAF5EC] pt-10 pb-16 sm:pb-24 border-b border-amber-100/80">
+      <section className={`relative overflow-hidden ${religionTheme.heroBg} pt-10 pb-16 sm:pb-24 border-b border-amber-100/80 transition-colors duration-300`}>
         {/* Subtle Decorative Spiritual Background Motifs */}
         <div className="absolute inset-0 pointer-events-none opacity-[0.035] bg-[radial-gradient(#b45309_1px,transparent_1px)] [background-size:20px_20px]"></div>
         <div className="absolute top-0 right-0 w-96 h-96 bg-gradient-to-bl from-amber-300/30 via-orange-300/15 to-transparent rounded-full blur-3xl pointer-events-none"></div>
@@ -460,27 +498,27 @@ const Home = () => {
             <div className="lg:col-span-7 text-center lg:text-left">
               {/* Auspicious Badge */}
               <div className="inline-flex items-center gap-2 bg-gradient-to-r from-amber-100 via-orange-100 to-amber-200 text-amber-900 border border-amber-300/70 px-4 py-1.5 rounded-full text-xs sm:text-sm font-semibold mb-6 shadow-xs animate-in fade-in duration-700">
-                <Flame className="w-4 h-4 text-orange-600 fill-orange-500" />
-                <span className="tracking-wide">Sacred Devotional Mart • Tamil Nadu Tradition</span>
+                <ActiveReligionIcon className="w-4 h-4 text-orange-600" />
+                <span className="tracking-wide">{religionTheme.heroBadge}</span>
                 <Sparkles className="w-3.5 h-3.5 text-amber-600" />
               </div>
 
-              {/* Main Heading (Required by Prompt) */}
+              {/* Main Heading */}
               <h1 className="text-4xl sm:text-5xl md:text-6xl lg:text-[4.1rem] font-serif font-bold text-amber-950 tracking-tight leading-[1.12] mb-6">
-                Bringing Divine Purity <br className="hidden sm:inline" />
+                {religionTheme.heroTitleLine1} <br className="hidden sm:inline" />
                 <span className="bg-gradient-to-r from-orange-600 via-amber-700 to-amber-900 bg-clip-text text-transparent">
-                  to Every Prayer
+                  {religionTheme.heroTitleLine2}
                 </span>
               </h1>
 
-              {/* Subheading (Required by Prompt) */}
+              {/* Subheading */}
               <p className="text-base sm:text-lg md:text-xl text-gray-700 font-sans leading-relaxed mb-8 max-w-2xl mx-auto lg:mx-0">
-                Discover premium-quality devotional and pooja essentials crafted with purity, tradition, and trust.
+                {religionTheme.heroSubtitle}
               </p>
 
-              {/* Product Pills Showcase (Showcasing all requested items) */}
+              {/* Product Pills Showcase */}
               <div className="flex flex-wrap items-center justify-center lg:justify-start gap-2 mb-8">
-                {['Kungumam', 'Manjal', 'Thiruneeru', 'Sandhanam', 'Sambrani', 'Camphor', 'Pooja Combo Packs'].map((item) => (
+                {religionTheme.heroChips.map((item) => (
                   <span 
                     key={item}
                     className="inline-flex items-center text-xs font-medium text-amber-900 bg-amber-50/80 border border-amber-200/90 px-2.5 py-1 rounded-lg shadow-2xs hover:bg-amber-100 transition-colors"
@@ -491,14 +529,14 @@ const Home = () => {
                 ))}
               </div>
 
-              {/* Action Buttons (Required by Prompt: Explore Products & Shop Now) */}
+              {/* Action Buttons */}
               <div className="flex flex-col sm:flex-row items-center justify-center lg:justify-start gap-3 sm:gap-4">
                 <a
                   href="#products-section"
                   className="w-full sm:w-auto inline-flex items-center justify-center px-8 py-4 rounded-xl text-base font-bold text-white bg-gradient-to-r from-orange-600 via-amber-600 to-amber-700 hover:from-orange-700 hover:to-amber-800 shadow-lg shadow-orange-600/25 hover:shadow-orange-600/35 transition-all duration-300 transform hover:-translate-y-0.5"
                 >
                   <Sparkles className="w-5 h-5 mr-2 text-amber-200" />
-                  Explore Products
+                  {religionTheme.heroPrimaryCta}
                   <ArrowRight className="w-5 h-5 ml-2" />
                 </a>
 
@@ -520,18 +558,15 @@ const Home = () => {
 
               {/* Trust Indicators */}
               <div className="grid grid-cols-3 gap-4 pt-8 mt-8 border-t border-amber-200/60 max-w-lg mx-auto lg:mx-0">
-                <div className="text-center lg:text-left">
-                  <div className="text-xl sm:text-2xl font-serif font-bold text-amber-900">100%</div>
-                  <div className="text-xs text-gray-600 font-medium">Sacred Purity</div>
-                </div>
-                <div className="text-center lg:text-left border-x border-amber-200/80 px-2">
-                  <div className="text-xl sm:text-2xl font-serif font-bold text-amber-900">Soot-Free</div>
-                  <div className="text-xs text-gray-600 font-medium">Aarti Flame</div>
-                </div>
-                <div className="text-center lg:text-left">
-                  <div className="text-xl sm:text-2xl font-serif font-bold text-amber-900">7+ Sacred</div>
-                  <div className="text-xs text-gray-600 font-medium">Daily Essentials</div>
-                </div>
+                {(religionTheme.heroStats || []).map((stat, idx) => (
+                  <div
+                    key={stat.label}
+                    className={`text-center lg:text-left ${idx === 1 ? 'border-x border-amber-200/80 px-2' : ''}`}
+                  >
+                    <div className="text-xl sm:text-2xl font-serif font-bold text-amber-900">{stat.value}</div>
+                    <div className="text-xs text-gray-600 font-medium">{stat.label}</div>
+                  </div>
+                ))}
               </div>
             </div>
 
@@ -541,6 +576,8 @@ const Home = () => {
               <div className="absolute inset-0 bg-gradient-to-tr from-amber-400/40 via-orange-400/25 to-yellow-300/30 rounded-3xl blur-2xl transform scale-95"></div>
 
               <div className="relative bg-white/95 backdrop-blur-md rounded-3xl p-5 sm:p-7 shadow-2xl border-2 border-amber-200/90 transition-all duration-500 hover:border-amber-300">
+                {activeHeroProduct ? (
+                  <>
                 {/* Top Badge on Card */}
                 <div className="flex items-center justify-between gap-2 mb-4">
                   <div className="inline-flex items-center gap-1.5 bg-amber-100/80 text-amber-900 border border-amber-300/60 px-3 py-1 rounded-full text-xs font-bold shadow-2xs">
@@ -555,7 +592,7 @@ const Home = () => {
                 </div>
 
                 {/* Main Product Showcase Image */}
-                <div className="relative aspect-square sm:h-80 w-full bg-gradient-to-b from-[#FFFBF4] to-[#FFF3E0] rounded-2xl border border-amber-100 flex items-center justify-center p-6 overflow-hidden group">
+                <div className="relative aspect-square sm:h-80 w-full bg-gradient-to-b from-amber-50/70 to-amber-100/50 rounded-2xl border border-amber-100 flex items-center justify-center p-6 overflow-hidden group">
                   <img
                     src={activeHeroProduct.image}
                     alt={activeHeroProduct.name}
@@ -632,11 +669,11 @@ const Home = () => {
                   </div>
                 </div>
 
-                {/* Hero Thumbnail Selector for All 7 Products */}
+                {/* Hero Thumbnail Selector for Religion Products */}
                 <div className="mt-5 pt-3 border-t border-amber-100/80">
                   <div className="flex items-center justify-between mb-2">
                     <span className="text-[11px] font-bold text-gray-500 uppercase tracking-wider">
-                      Browse Sacred Products
+                      Browse {religionTheme.label} Products
                     </span>
                     <span className="text-[11px] text-amber-700 font-medium">
                       {activeHeroIndex + 1} of {products.length}
@@ -660,6 +697,31 @@ const Home = () => {
                     ))}
                   </div>
                 </div>
+                  </>
+                ) : (
+                  <div className="text-center py-10 px-4">
+                    <div className="w-20 h-20 mx-auto rounded-3xl bg-amber-100 border border-amber-300/70 flex items-center justify-center mb-5 shadow-xs">
+                      <ActiveReligionIcon className="w-10 h-10 text-amber-800" />
+                    </div>
+                    <span className="inline-flex items-center gap-1.5 bg-amber-100 text-amber-900 px-3 py-1 rounded-full text-xs font-bold mb-3">
+                      <Sparkles className="w-3.5 h-3.5" />
+                      {religionTheme.collectionName}
+                    </span>
+                    <h3 className="text-2xl font-serif font-bold text-amber-950 mb-2">
+                      {religionTheme.emptyTitle}
+                    </h3>
+                    <p className="text-sm text-gray-600 leading-relaxed max-w-sm mx-auto mb-6">
+                      {religionTheme.emptySubtitle}
+                    </p>
+                    <Link
+                      to="/custom-order"
+                      className="inline-flex items-center justify-center px-6 py-3 rounded-xl font-bold text-sm text-white bg-gradient-to-r from-orange-600 to-amber-600 hover:from-orange-700 hover:to-amber-700 shadow-md transition-all"
+                    >
+                      Request Custom Order
+                      <ArrowRight className="w-4 h-4 ml-2" />
+                    </Link>
+                  </div>
+                )}
 
               </div>
             </div>
@@ -678,58 +740,67 @@ const Home = () => {
           <div className="text-center max-w-3xl mx-auto mb-12 sm:mb-16">
             <div className="inline-flex items-center gap-1.5 bg-amber-100/70 text-amber-900 border border-amber-200 px-3 py-1 rounded-full text-xs font-semibold mb-3">
               <Sparkles className="w-3.5 h-3.5 text-orange-600" />
-              <span>Divine Collection</span>
+              <span>{religionTheme.collectionName}</span>
             </div>
             <h2 className="text-3xl sm:text-4xl md:text-5xl font-serif font-bold text-amber-950 mb-4">
-              Shop by Category
+              {religionTheme.categoriesTitle}
             </h2>
             <div className="w-20 h-1 bg-gradient-to-r from-orange-500 to-amber-500 mx-auto rounded-full mb-4"></div>
             <p className="text-gray-600 text-sm sm:text-base leading-relaxed">
-              Explore authentic temple-grade pooja essentials, pure fragrances, and sacred offerings meticulously prepared for daily worship.
+              {religionTheme.categoriesSubtitle}
             </p>
           </div>
 
           {/* Categories Grid */}
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4 sm:gap-6">
-            {CATEGORIES.map((cat) => (
-              <div
-                key={cat.id}
-                onClick={() => {
-                  setSelectedFilter(cat.filterKey);
-                  const el = document.getElementById('products-section');
-                  if (el) el.scrollIntoView({ behavior: 'smooth' });
-                }}
-                className={`group cursor-pointer bg-gradient-to-b ${cat.accent} bg-white rounded-2xl p-4 sm:p-5 border border-amber-200/80 ${cat.border} shadow-xs hover:shadow-xl transition-all duration-300 transform hover:-translate-y-1 flex flex-col justify-between`}
-              >
-                <div>
-                  {/* Category Image Box */}
-                  <div className="w-full aspect-square rounded-xl bg-white p-3 sm:p-4 mb-4 border border-amber-100 flex items-center justify-center relative overflow-hidden group-hover:bg-amber-50/50 transition-colors">
-                    <img
-                      src={cat.image}
-                      alt={cat.name}
-                      className="w-full h-full object-contain filter drop-shadow-sm group-hover:scale-110 transition-transform duration-500"
-                    />
-                    <span className="absolute top-2 right-2 text-[10px] font-serif font-semibold text-amber-800 bg-amber-100/90 px-2 py-0.5 rounded-full">
-                      {cat.tamil}
-                    </span>
+          <div className={`grid grid-cols-2 sm:grid-cols-3 ${activeCategories.length >= 8 ? 'lg:grid-cols-4' : 'lg:grid-cols-3'} gap-4 sm:gap-6`}>
+            {activeCategories.map((cat) => {
+              const CatIcon = cat.icon;
+              return (
+                <div
+                  key={cat.id}
+                  onClick={() => {
+                    setSelectedFilter(cat.filterKey);
+                    const el = document.getElementById('products-section');
+                    if (el) el.scrollIntoView({ behavior: 'smooth' });
+                  }}
+                  className={`group cursor-pointer bg-gradient-to-b ${cat.accent} bg-white rounded-2xl p-4 sm:p-5 border border-amber-200/80 ${cat.border} shadow-xs hover:shadow-xl transition-all duration-300 transform hover:-translate-y-1 flex flex-col justify-between`}
+                >
+                  <div>
+                    {/* Category Image or Icon Box */}
+                    <div className="w-full aspect-square rounded-xl bg-white p-3 sm:p-4 mb-4 border border-amber-100 flex items-center justify-center relative overflow-hidden group-hover:bg-amber-50/50 transition-colors">
+                      {cat.image ? (
+                        <img
+                          src={cat.image}
+                          alt={cat.name}
+                          className="w-full h-full object-contain filter drop-shadow-sm group-hover:scale-110 transition-transform duration-500"
+                        />
+                      ) : CatIcon ? (
+                        <div className="w-20 h-20 sm:w-24 sm:h-24 rounded-3xl bg-amber-50 border border-amber-200/70 flex items-center justify-center group-hover:scale-110 transition-transform duration-500">
+                          <CatIcon className="w-10 h-10 sm:w-12 sm:h-12 text-amber-800" />
+                        </div>
+                      ) : null}
+                      <span className="absolute top-2 right-2 text-[10px] font-serif font-semibold text-amber-800 bg-amber-100/90 px-2 py-0.5 rounded-full">
+                        {cat.tamil}
+                      </span>
+                    </div>
+
+                    {/* Titles */}
+                    <h3 className="font-serif font-bold text-base sm:text-lg text-amber-950 group-hover:text-orange-700 transition-colors leading-snug">
+                      {cat.name}
+                    </h3>
+                    <p className="text-xs text-gray-500 mt-1 font-medium line-clamp-1">
+                      {cat.subtitle}
+                    </p>
                   </div>
 
-                  {/* Titles */}
-                  <h3 className="font-serif font-bold text-base sm:text-lg text-amber-950 group-hover:text-orange-700 transition-colors leading-snug">
-                    {cat.name}
-                  </h3>
-                  <p className="text-xs text-gray-500 mt-1 font-medium line-clamp-1">
-                    {cat.subtitle}
-                  </p>
+                  {/* Footer Action */}
+                  <div className="mt-4 pt-3 border-t border-amber-100/70 flex items-center justify-between text-xs font-bold text-orange-600 group-hover:text-orange-700">
+                    <span>View Products</span>
+                    <ArrowRight className="w-4 h-4 transform group-hover:translate-x-1 transition-transform" />
+                  </div>
                 </div>
-
-                {/* Footer Action */}
-                <div className="mt-4 pt-3 border-t border-amber-100/70 flex items-center justify-between text-xs font-bold text-orange-600 group-hover:text-orange-700">
-                  <span>View Products</span>
-                  <ArrowRight className="w-4 h-4 transform group-hover:translate-x-1 transition-transform" />
-                </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
 
           {/* View All Categories Link */}
@@ -738,7 +809,7 @@ const Home = () => {
               to="/offers"
               className="inline-flex items-center gap-2 text-sm font-bold text-amber-900 bg-amber-50 hover:bg-amber-100 border border-amber-300/80 px-6 py-3 rounded-xl transition-all hover:shadow-md"
             >
-              <span>Explore All Products & Festive Deals</span>
+              <span>Explore All {religionTheme.label} Products & Offers</span>
               <ArrowRight className="w-4 h-4 text-orange-600" />
             </Link>
           </div>
@@ -749,27 +820,27 @@ const Home = () => {
       {/* ============================================================== */}
       {/* 4. BEST SELLING PRODUCTS                                       */}
       {/* ============================================================== */}
-      <section id="products-section" className="py-16 sm:py-24 bg-[#FFFDF7] scroll-mt-10 border-b border-amber-100/80">
+      <section id="products-section" className={`py-16 sm:py-24 ${religionTheme.sectionBg} scroll-mt-10 border-b border-amber-100/80 transition-colors duration-300`}>
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           
           {/* Section Header */}
           <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-10">
             <div>
               <div className="inline-flex items-center gap-1.5 bg-orange-100 text-orange-900 border border-orange-200 px-3 py-1 rounded-full text-xs font-semibold mb-3">
-                <Flame className="w-3.5 h-3.5 text-orange-600 fill-orange-500" />
-                <span>Customer Favorites</span>
+                <ActiveReligionIcon className="w-3.5 h-3.5 text-orange-600" />
+                <span>{religionTheme.collectionName}</span>
               </div>
               <h2 className="text-3xl sm:text-4xl md:text-5xl font-serif font-bold text-amber-950">
-                Best Selling Products
+                {religionTheme.productsTitle}
               </h2>
               <p className="text-gray-600 text-sm sm:text-base mt-2 max-w-xl">
-                Real, unadulterated devotional products crafted to elevate your prayers and celebrations.
+                {religionTheme.productsSubtitle}
               </p>
             </div>
 
             {/* Filter Tabs */}
             <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none">
-              {['All', 'Camphor', 'Powders', 'Sambrani', 'Combo Packs'].map((tab) => (
+              {filterTabs.map((tab) => (
                 <button
                   key={tab}
                   onClick={() => setSelectedFilter(tab)}
@@ -786,6 +857,38 @@ const Home = () => {
           </div>
 
           {/* Product Cards Grid */}
+          {filteredProducts.length === 0 ? (
+            <div className="bg-white rounded-3xl border border-amber-200/80 p-10 sm:p-14 text-center max-w-xl mx-auto shadow-sm">
+              <div className="w-16 h-16 mx-auto rounded-2xl bg-amber-100 flex items-center justify-center mb-4">
+                <ActiveReligionIcon className="w-8 h-8 text-amber-800" />
+              </div>
+              <h3 className="text-2xl font-serif font-bold text-amber-950 mb-2">
+                {religionTheme.emptyTitle}
+              </h3>
+              <p className="text-sm text-gray-600 leading-relaxed mb-6">
+                {selectedFilter !== 'All'
+                  ? `No ${religionTheme.label} products match "${selectedFilter}" yet.`
+                  : religionTheme.emptySubtitle}
+              </p>
+              <div className="flex flex-wrap items-center justify-center gap-3">
+                {selectedFilter !== 'All' && (
+                  <button
+                    type="button"
+                    onClick={() => setSelectedFilter('All')}
+                    className="px-5 py-2.5 rounded-xl font-bold text-sm border border-amber-300 text-amber-900 bg-amber-50 hover:bg-amber-100 transition-colors"
+                  >
+                    Show All
+                  </button>
+                )}
+                <Link
+                  to="/custom-order"
+                  className="px-5 py-2.5 rounded-xl font-bold text-sm text-white bg-gradient-to-r from-orange-600 to-amber-600 hover:from-orange-700 hover:to-amber-700 shadow-sm transition-all"
+                >
+                  Request Custom Order
+                </Link>
+              </div>
+            </div>
+          ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
             {filteredProducts.map((product) => {
               const variants = getProductVariants(product);
@@ -938,6 +1041,7 @@ const Home = () => {
               );
             })}
           </div>
+          )}
 
           {/* Bottom link to view full catalog */}
           <div className="mt-12 text-center">
@@ -945,7 +1049,7 @@ const Home = () => {
               to="/offers"
               className="inline-flex items-center gap-2 px-8 py-3.5 rounded-xl font-bold text-sm text-white bg-amber-800 hover:bg-amber-900 shadow-md hover:shadow-lg transition-all"
             >
-              <span>View All Products in Offers</span>
+              <span>View All {religionTheme.label} Products in Offers</span>
               <ArrowRight className="w-4 h-4" />
             </Link>
           </div>
@@ -954,10 +1058,10 @@ const Home = () => {
       </section>
 
       {/* ============================================================== */}
-      {/* 5. POOJA ESSENTIALS BANNER (Promotional Section for Combos)    */}
+      {/* 5. COMBO ESSENTIALS BANNER (Promotional Section for Combos)    */}
       {/* ============================================================== */}
-      <section className="py-16 sm:py-20 bg-gradient-to-r from-[#FFF2DE] via-[#FFEAD0] to-[#FFF6E9] border-y border-amber-200/90 relative overflow-hidden">
-        {/* Background Decorative Gold Ring */}
+      <section className={`py-16 sm:py-20 ${religionTheme.comboBg} border-y border-amber-200/90 relative overflow-hidden transition-colors duration-300`}>
+        {/* Background Decorative Ring */}
         <div className="absolute -right-20 -top-20 w-80 h-80 bg-amber-400/20 rounded-full blur-3xl pointer-events-none"></div>
 
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
@@ -968,28 +1072,20 @@ const Home = () => {
               <div className="lg:col-span-7">
                 <div className="inline-flex items-center gap-2 bg-gradient-to-r from-orange-500 to-amber-600 text-white px-3.5 py-1.5 rounded-full text-xs font-bold tracking-wide uppercase shadow-sm mb-4">
                   <Sparkles className="w-4 h-4 text-amber-200" />
-                  <span>Special Combo Pack Offer</span>
+                  <span>{religionTheme.comboBadge}</span>
                 </div>
 
                 <h2 className="text-3xl sm:text-4xl md:text-5xl font-serif font-bold text-amber-950 leading-tight mb-4">
-                  All-in-One Pooja Essentials Kit
+                  {religionTheme.comboTitle}
                 </h2>
 
                 <p className="text-sm sm:text-base text-gray-700 leading-relaxed mb-6">
-                  Perform daily pooja and festive rituals with complete divine peace of mind. Our sanctified 
-                  All-in-One Combo includes all seven vital devotional offerings gathered in ideal quantities.
+                  {religionTheme.comboSubtitle}
                 </p>
 
-                {/* List of 7 Sacred items included in combo */}
+                {/* List of 6 items included in combo */}
                 <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 mb-8">
-                  {[
-                    { title: "Pure Camphor", detail: "Soot-free flame" },
-                    { title: "Vedha Kungumam", detail: "Temple red" },
-                    { title: "Special Manjal", detail: "Bright turmeric" },
-                    { title: "Thiruneeru", detail: "Holy vibhuti" },
-                    { title: "Pure Sandhanam", detail: "Cooling chandan" },
-                    { title: "Benzoin Sambrani", detail: "Aromatic dhoop" },
-                  ].map((item, idx) => (
+                  {religionTheme.comboItems.map((item, idx) => (
                     <div key={idx} className="bg-amber-50/80 rounded-xl p-2.5 border border-amber-200/70">
                       <div className="text-xs font-bold text-amber-950 flex items-center gap-1">
                         <CheckCircle2 className="w-3.5 h-3.5 text-orange-600" />
@@ -1002,41 +1098,47 @@ const Home = () => {
 
                 {/* Pricing & CTA */}
                 <div className="flex flex-wrap items-center gap-4">
-                  <div className="bg-amber-100/90 px-4 py-2 rounded-xl border border-amber-300">
-                    <span className="text-xs text-gray-600 block">Combo Price</span>
-                    <div className="flex items-baseline gap-2">
-                      <span className="text-2xl sm:text-3xl font-extrabold text-amber-950 font-serif">
-                        ₹{comboProduct.price || 250}
-                      </span>
-                      <span className="text-sm text-gray-500 line-through">
-                        ₹{comboProduct.originalPrice || 300}
-                      </span>
-                      <span className="text-xs font-bold text-green-700 bg-green-100 px-1.5 py-0.5 rounded">
-                        Save ₹{comboProduct.originalPrice ? comboProduct.originalPrice - comboProduct.price : 50}
-                      </span>
-                    </div>
-                  </div>
+                  {comboProduct ? (
+                    <>
+                      <div className="bg-amber-100/90 px-4 py-2 rounded-xl border border-amber-300">
+                        <span className="text-xs text-gray-600 block">Combo Price</span>
+                        <div className="flex items-baseline gap-2">
+                          <span className="text-2xl sm:text-3xl font-extrabold text-amber-950 font-serif">
+                            ₹{comboProduct.price || 250}
+                          </span>
+                          <span className="text-sm text-gray-500 line-through">
+                            ₹{comboProduct.originalPrice || 300}
+                          </span>
+                          {comboProduct.originalPrice > comboProduct.price && (
+                            <span className="text-xs font-bold text-green-700 bg-green-100 px-1.5 py-0.5 rounded">
+                              Save ₹{comboProduct.originalPrice - comboProduct.price}
+                            </span>
+                          )}
+                        </div>
+                      </div>
 
-                  <button
-                    onClick={(e) => handleAddToCart(comboProduct, e)}
-                    className={`px-6 py-3.5 rounded-xl font-bold text-sm flex items-center gap-2 shadow-lg transition-all active:scale-95 ${
-                      addedItems[comboProduct._id]
-                        ? 'bg-green-600 text-white'
-                        : 'bg-gradient-to-r from-orange-600 to-amber-600 hover:from-orange-700 hover:to-amber-700 text-white'
-                    }`}
-                  >
-                    {addedItems[comboProduct._id] ? (
-                      <>
-                        <Check className="w-4 h-4 stroke-[3]" />
-                        <span>Combo Added to Cart!</span>
-                      </>
-                    ) : (
-                      <>
-                        <ShoppingCart className="w-4 h-4" />
-                        <span>Add Combo Kit to Cart</span>
-                      </>
-                    )}
-                  </button>
+                      <button
+                        onClick={(e) => handleAddToCart(comboProduct, e)}
+                        className={`px-6 py-3.5 rounded-xl font-bold text-sm flex items-center gap-2 shadow-lg transition-all active:scale-95 ${
+                          addedItems[comboProduct._id]
+                            ? 'bg-green-600 text-white'
+                            : 'bg-gradient-to-r from-orange-600 to-amber-600 hover:from-orange-700 hover:to-amber-700 text-white'
+                        }`}
+                      >
+                        {addedItems[comboProduct._id] ? (
+                          <>
+                            <Check className="w-4 h-4 stroke-[3]" />
+                            <span>Combo Added to Cart!</span>
+                          </>
+                        ) : (
+                          <>
+                            <ShoppingCart className="w-4 h-4" />
+                            <span>Add Combo Kit to Cart</span>
+                          </>
+                        )}
+                      </button>
+                    </>
+                  ) : null}
 
                   <Link
                     to="/custom-order"
@@ -1050,14 +1152,26 @@ const Home = () => {
               {/* Right Column: Combo Box Visual Presentation (5 Cols) */}
               <div className="lg:col-span-5">
                 <div className="relative aspect-square w-full max-w-md mx-auto bg-gradient-to-br from-amber-50 to-orange-50 rounded-2xl p-6 border-2 border-amber-200/90 shadow-inner flex items-center justify-center">
-                  <img
-                    src={comboProduct.image}
-                    alt={comboProduct.name}
-                    className="w-full h-full object-contain filter drop-shadow-xl"
-                  />
+                  {comboProduct ? (
+                    <img
+                      src={comboProduct.image}
+                      alt={comboProduct.name}
+                      className="w-full h-full object-contain filter drop-shadow-xl"
+                    />
+                  ) : (
+                    <div className="text-center p-6">
+                      <ActiveReligionIcon className="w-20 h-20 text-amber-700 mx-auto mb-4" />
+                      <p className="font-serif font-bold text-xl text-amber-950">
+                        {religionTheme.collectionName}
+                      </p>
+                      <p className="text-xs text-gray-600 mt-1">
+                        Custom hampers & bulk festive orders available
+                      </p>
+                    </div>
+                  )}
                   <div className="absolute bottom-4 left-4 right-4 bg-white/95 backdrop-blur-md rounded-xl p-3 border border-amber-200/80 shadow-md text-center">
                     <span className="text-xs font-bold text-amber-950">
-                      7 Sacred Offerings • Handy 50g Travel & Home Packs
+                      {religionTheme.comboCaption}
                     </span>
                   </div>
                 </div>
@@ -1075,19 +1189,19 @@ const Home = () => {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
           
           <div className="inline-flex items-center gap-2 bg-amber-100/80 text-amber-900 border border-amber-200 px-4 py-1 rounded-full text-xs font-bold mb-4">
-            <Flame className="w-3.5 h-3.5 text-orange-600" />
-            <span>Sacred Heritage & Purity</span>
+            <ActiveReligionIcon className="w-3.5 h-3.5 text-orange-600" />
+            <span>{religionTheme.promiseBadge}</span>
           </div>
 
-          {/* Heading (Required by Prompt) */}
+          {/* Heading */}
           <h2 className="text-3xl sm:text-4xl md:text-5xl font-serif font-bold text-amber-950 mb-6 leading-snug">
-            Tradition, Purity & Devotion – <br className="hidden sm:inline" />
+            Tradition, Purity &amp; Devotion – <br className="hidden sm:inline" />
             <span className="text-orange-600">The Vedha Promise</span>
           </h2>
 
-          {/* Content (Required by Prompt) */}
+          {/* Content */}
           <p className="text-base sm:text-lg md:text-xl text-gray-700 leading-relaxed font-sans max-w-3xl mx-auto mb-12">
-            At Vedha Devotional Mart, we believe every prayer deserves purity. We bring together essential devotional products that make your daily worship and special occasions more meaningful.
+            {religionTheme.promiseSubtitle}
           </p>
 
           {/* ============================================================== */}
@@ -1100,14 +1214,14 @@ const Home = () => {
 
             {/* Seamless Infinite Marquee Track (Repeated for seamless loop) */}
             <div className="animate-marquee-glide flex items-center gap-5 sm:gap-6">
-              {[...BRAND_PILLARS, ...BRAND_PILLARS].map((pillar, idx) => {
+              {[...activePillars, ...activePillars].map((pillar, idx) => {
                 const Icon = pillar.icon;
-                const isSelected = brandCardIndex === (idx % BRAND_PILLARS.length);
+                const isSelected = brandCardIndex === (idx % activePillars.length);
 
                 return (
                   <div
                     key={`${pillar.id}-${idx}`}
-                    onClick={() => setBrandCardIndex(idx % BRAND_PILLARS.length)}
+                    onClick={() => setBrandCardIndex(idx % activePillars.length)}
                     className={`w-[290px] sm:w-[320px] h-[310px] rounded-3xl p-6 text-left flex flex-col justify-between transition-all duration-300 cursor-pointer flex-shrink-0 ${
                       isSelected
                         ? 'bg-white border-2 border-orange-500 shadow-2xl ring-4 ring-orange-200/60 scale-[1.02]'
@@ -1146,11 +1260,11 @@ const Home = () => {
           </div>
 
           {/* ============================================================== */}
-          {/* BOTTOM PILL SELECTOR (Inspired by User's Reference Screenshot) */}
+          {/* BOTTOM PILL SELECTOR                                           */}
           {/* ============================================================== */}
           <div className="mt-8 flex justify-center">
             <div className="bg-white/95 backdrop-blur-md border border-amber-200/90 rounded-full p-1.5 shadow-md flex items-center gap-1 sm:gap-1.5 overflow-x-auto max-w-full">
-              {BRAND_PILLARS.map((pillar, idx) => {
+              {activePillars.map((pillar, idx) => {
                 const Icon = pillar.icon;
                 const isActive = brandCardIndex === idx;
                 return (
@@ -1176,7 +1290,7 @@ const Home = () => {
               to="/about"
               className="inline-flex items-center gap-2 text-sm font-bold text-orange-700 hover:text-orange-800 underline decoration-orange-300 hover:decoration-orange-600"
             >
-              <span>Learn more about our heritage & mission</span>
+              <span>Learn more about our heritage &amp; mission</span>
               <ArrowRight className="w-4 h-4" />
             </Link>
           </div>
@@ -1187,7 +1301,7 @@ const Home = () => {
       {/* ============================================================== */}
       {/* 7. WHY CHOOSE VEDHA DEVOTIONAL MART?                           */}
       {/* ============================================================== */}
-      <section className="py-20 sm:py-24 bg-[#FFFDF7] border-b border-amber-100">
+      <section className={`py-20 sm:py-24 ${religionTheme.sectionBg} border-b border-amber-100 transition-colors duration-300`}>
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           
           <div className="text-center max-w-3xl mx-auto mb-16">
@@ -1196,7 +1310,7 @@ const Home = () => {
             </h2>
             <div className="w-24 h-1 bg-gradient-to-r from-orange-500 to-amber-500 mx-auto rounded-full mb-4"></div>
             <p className="text-gray-600 text-sm sm:text-base leading-relaxed">
-              We uphold sacred traditions by delivering untouched devotional purity straight from trusted artisanal sources.
+              {religionTheme.whySubtitle}
             </p>
           </div>
 
@@ -1212,7 +1326,7 @@ const Home = () => {
                 Premium Quality Products
               </h3>
               <p className="text-xs sm:text-sm text-gray-600 leading-relaxed">
-                Handcrafted and selected strictly from natural, unadulterated ingredients ensuring the highest standards of spiritual sanctity.
+                Carefully selected from pure, authentic ingredients ensuring the highest standards of spiritual sanctity.
               </p>
             </div>
 
@@ -1225,7 +1339,7 @@ const Home = () => {
                 Purity You Can Trust
               </h3>
               <p className="text-xs sm:text-sm text-gray-600 leading-relaxed">
-                100% sacred, clean, soot-free, and chemical-free formulations respecting ancient temple sanctum requirements.
+                100% honest, clean, and thoughtfully crafted formulations respecting every family's sacred traditions.
               </p>
             </div>
 
@@ -1235,10 +1349,10 @@ const Home = () => {
                 <Sparkles className="w-8 h-8" />
               </div>
               <h3 className="text-xl font-serif font-bold text-amber-950 mb-3">
-                Traditional Devotional Essentials
+                Multi-Faith Essentials
               </h3>
               <p className="text-xs sm:text-sm text-gray-600 leading-relaxed">
-                Everything you require for daily worship, festive homams, and temple poojas gathered under one trusted roof.
+                Hindu, Muslim, and Christian devotional essentials gathered respectfully under one trusted roof.
               </p>
             </div>
 
@@ -1251,7 +1365,7 @@ const Home = () => {
                 Customer Satisfaction
               </h3>
               <p className="text-xs sm:text-sm text-gray-600 leading-relaxed">
-                Dedicated to serving thousands of happy devotees with safe packaging, prompt doorstep delivery, and genuine care.
+                Dedicated to serving thousands of happy families with safe packaging, prompt doorstep delivery, and genuine care.
               </p>
             </div>
 
@@ -1261,20 +1375,20 @@ const Home = () => {
       </section>
 
       {/* ============================================================== */}
-      {/* 8. CUSTOM ORDER / TEMPLE BULK CALL TO ACTION                   */}
+      {/* 8. CUSTOM ORDER / BULK CALL TO ACTION                          */}
       {/* ============================================================== */}
       <section className="py-14 bg-gradient-to-r from-orange-600 via-amber-700 to-amber-900 text-white">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex flex-col lg:flex-row items-center justify-between gap-8 text-center lg:text-left">
             <div>
               <span className="text-xs font-bold uppercase tracking-wider text-amber-200 block mb-1">
-                Special Occasions & Temple Pooja
+                {religionTheme.ctaTag}
               </span>
               <h3 className="text-2xl sm:text-3xl font-serif font-bold leading-tight">
-                Need Custom Packs or Bulk Devotional Products?
+                {religionTheme.ctaTitle}
               </h3>
               <p className="text-amber-100 text-sm mt-2 max-w-xl">
-                Build your personalized pooja bundle with custom quantities of camphor, kumkum, turmeric, vibhuti, and sambrani.
+                {religionTheme.ctaSubtitle}
               </p>
             </div>
 

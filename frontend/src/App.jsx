@@ -1,7 +1,8 @@
-import { useState } from 'react';
-import { BrowserRouter as Router, Routes, Route, useLocation } from 'react-router-dom';
+import { useState, useEffect } from 'react';
+import { BrowserRouter as Router, Routes, Route, useLocation, Link } from 'react-router-dom';
 import ButterflyBg from './components/ButterflyBg';
 import Navbar from './components/Navbar';
+import ReligionSwitcherBar from './components/ReligionSwitcherBar';
 import Footer from './components/Footer';
 import Home from './pages/Home';
 import Offers from './pages/Offers';
@@ -21,22 +22,38 @@ import GiftClaim from './pages/GiftClaim';
 import BottomNavbar from './components/BottomNavbar';
 import AnnouncementModal from './components/AnnouncementModal';
 import { CartProvider } from './context/CartContext';
+import { ReligionProvider, useReligion } from './context/ReligionContext';
 
 const AppLayout = () => {
   const location = useLocation();
   const isAdminRoute = location.pathname.startsWith('/admin');
   const [theme] = useState('light');
+  const { theme: religionTheme } = useReligion();
+
+  useEffect(() => {
+    if (typeof document !== 'undefined') {
+      if (isAdminRoute) {
+        document.documentElement.setAttribute('data-admin', 'true');
+      } else {
+        document.documentElement.removeAttribute('data-admin');
+      }
+    }
+  }, [isAdminRoute]);
 
   return (
     <div className="flex flex-col min-h-screen font-sans">
       <ButterflyBg theme={theme} />
       {!isAdminRoute && (
-        <div className="bg-amber-100 text-amber-900 text-center py-2 text-sm font-medium">
-          A little light. A little joy. <a href="/offers" className="underline font-bold hover:text-amber-700 transition">Explore our celebration offer</a>
+        <div className="bg-amber-100 text-amber-900 text-center py-2 px-3 text-xs sm:text-sm font-medium transition-colors duration-300">
+          {religionTheme.announcementText}{' '}
+          <Link to="/offers" className="underline font-bold hover:text-amber-700 transition">
+            {religionTheme.announcementLinkText}
+          </Link>
         </div>
       )}
       
       {!isAdminRoute && <Navbar />}
+      {!isAdminRoute && <ReligionSwitcherBar />}
       
       <main className="flex-grow pb-16 md:pb-0">
         <Routes>
@@ -67,11 +84,13 @@ const AppLayout = () => {
 
 function App() {
   return (
-    <CartProvider>
-      <Router>
-        <AppLayout />
-      </Router>
-    </CartProvider>
+    <ReligionProvider>
+      <CartProvider>
+        <Router>
+          <AppLayout />
+        </Router>
+      </CartProvider>
+    </ReligionProvider>
   );
 }
 

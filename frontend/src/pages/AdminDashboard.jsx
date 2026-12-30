@@ -3,14 +3,21 @@ import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import { Plus, Edit2, Trash2, Package, ListOrdered, LogOut, Banknote, Copy, Check, Sparkles, Gift, CheckCircle, Calendar, Clock, Ticket, Megaphone, Upload, Truck } from 'lucide-react';
 import { API_BASE_URL } from '../utils/api';
+import {
+  ADMIN_RELIGION_OPTIONS,
+  normalizeProductReligion,
+  getReligionBadgeMeta,
+  matchesReligion
+} from '../utils/religionConfig';
 
 const AdminDashboard = () => {
   const [activeTab, setActiveTab] = useState('products');
   const [products, setProducts] = useState([]);
   const [orders, setOrders] = useState([]);
   const [prices, setPrices] = useState([]);
+  const [productReligionFilter, setProductReligionFilter] = useState('all');
   
-  const [formData, setFormData] = useState({ name: '', description: '', price: '', originalPrice: '', image: '', bulletPoints: [], weightVariants: [] });
+  const [formData, setFormData] = useState({ name: '', description: '', price: '', originalPrice: '', image: '', bulletPoints: [], weightVariants: [], religion: 'hindu' });
   const [editingId, setEditingId] = useState(null);
   const [newBulletPoint, setNewBulletPoint] = useState('');
   const [newWeightVariant, setNewWeightVariant] = useState({ weight: '', price: '', originalPrice: '' });
@@ -580,7 +587,8 @@ const AdminDashboard = () => {
         price: Number(formData.price || fallbackPrice),
         ...(fallbackOriginal ? { originalPrice: Number(fallbackOriginal) } : {}),
         bulletPoints: Array.isArray(formData.bulletPoints) ? formData.bulletPoints : [],
-        weightVariants: cleanedVariants
+        weightVariants: cleanedVariants,
+        religion: normalizeProductReligion(formData.religion)
       };
 
       let targetId = editingId;
@@ -599,7 +607,7 @@ const AdminDashboard = () => {
         saveBulletsToLocalStorage(payload.name, payload.bulletPoints);
       }
 
-      setFormData({ name: '', description: '', price: '', originalPrice: '', image: '', bulletPoints: [], weightVariants: [] });
+      setFormData({ name: '', description: '', price: '', originalPrice: '', image: '', bulletPoints: [], weightVariants: [], religion: 'hindu' });
       setNewBulletPoint('');
       setNewWeightVariant({ weight: '', price: '', originalPrice: '' });
       setEditingId(null);
@@ -625,7 +633,8 @@ const AdminDashboard = () => {
     setFormData({
       ...prod,
       bulletPoints: existingBullets || [],
-      weightVariants: Array.isArray(prod.weightVariants) ? prod.weightVariants : []
+      weightVariants: Array.isArray(prod.weightVariants) ? prod.weightVariants : [],
+      religion: normalizeProductReligion(prod.religion)
     });
     setEditingId(prod._id);
     setNewBulletPoint('');
@@ -802,6 +811,47 @@ const AdminDashboard = () => {
                       )}
                     </div>
                   </div>
+                  {/* Religion / Store Category Selector */}
+                  <div className="bg-gray-50 p-4 rounded-xl border border-gray-200 space-y-2.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <label className="block text-sm font-semibold text-gray-900">
+                          Religion / Store Category <span className="text-red-500">*</span>
+                        </label>
+                        <p className="text-xs text-gray-500">
+                          Choose which store tab displays this product on the website.
+                        </p>
+                      </div>
+                      <span className={`text-xs font-bold px-2.5 py-1 rounded-full border ${getReligionBadgeMeta(formData.religion).badgeClass}`}>
+                        Selected: {getReligionBadgeMeta(formData.religion).label}
+                      </span>
+                    </div>
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                      {ADMIN_RELIGION_OPTIONS.map((option) => {
+                        const isSelected = normalizeProductReligion(formData.religion) === option.id;
+                        const activeStyles = {
+                          hindu: 'bg-orange-600 text-white border-orange-600 shadow-sm',
+                          muslim: 'bg-emerald-700 text-white border-emerald-700 shadow-sm',
+                          christian: 'bg-sky-900 text-white border-sky-900 shadow-sm',
+                          all: 'bg-purple-700 text-white border-purple-700 shadow-sm'
+                        };
+                        return (
+                          <button
+                            key={option.id}
+                            type="button"
+                            onClick={() => setFormData({ ...formData, religion: option.id })}
+                            className={`px-3 py-2.5 rounded-lg text-xs sm:text-sm font-bold border transition-all cursor-pointer ${
+                              isSelected
+                                ? activeStyles[option.id]
+                                : 'bg-white text-gray-700 border-gray-300 hover:bg-gray-100'
+                            }`}
+                          >
+                            {option.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div>
                       <label className="block text-sm font-medium text-gray-700 mb-1">
@@ -970,7 +1020,7 @@ const AdminDashboard = () => {
 
                   <div className="flex justify-end space-x-3 pt-2">
                     {editingId && (
-                      <button type="button" onClick={() => {setEditingId(null); setFormData({ name: '', description: '', price: '', originalPrice: '', image: '', bulletPoints: [], weightVariants: [] }); setNewBulletPoint(''); setNewWeightVariant({ weight: '', price: '', originalPrice: '' });}} className="px-4 py-2 text-gray-600 bg-gray-100 hover:bg-gray-200 rounded-lg">Cancel</button>
+                      <button type="button" onClick={() => {setEditingId(null); setFormData({ name: '', description: '', price: '', originalPrice: '', image: '', bulletPoints: [], weightVariants: [], religion: 'hindu' }); setNewBulletPoint(''); setNewWeightVariant({ weight: '', price: '', originalPrice: '' });}} className="px-4 py-2 text-gray-600 bg-gray-100 hover:bg-gray-200 rounded-lg">Cancel</button>
                     )}
                     <button type="submit" className="bg-amber-800 hover:bg-amber-900 text-white px-6 py-2 rounded-lg font-medium shadow flex items-center">
                       <Plus className="w-4 h-4 mr-2" />
@@ -982,39 +1032,86 @@ const AdminDashboard = () => {
 
               {/* Product List */}
               <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
-                <div className="px-6 py-4 border-b border-gray-100">
+                <div className="px-6 py-4 border-b border-gray-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <h2 className="text-xl font-serif text-gray-900">Manage Products</h2>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {[
+                      { id: 'all', label: 'All' },
+                      { id: 'hindu', label: 'Hindu' },
+                      { id: 'muslim', label: 'Muslim' },
+                      { id: 'christian', label: 'Christian' }
+                    ].map((tab) => {
+                      const count = tab.id === 'all'
+                        ? products.length
+                        : products.filter((p) => matchesReligion(p, tab.id)).length;
+                      const isActive = productReligionFilter === tab.id;
+                      const tabActiveStyle = {
+                        all: 'bg-gray-900 text-white border-gray-900',
+                        hindu: 'bg-orange-600 text-white border-orange-600',
+                        muslim: 'bg-emerald-700 text-white border-emerald-700',
+                        christian: 'bg-sky-900 text-white border-sky-900'
+                      };
+                      return (
+                        <button
+                          key={tab.id}
+                          type="button"
+                          onClick={() => setProductReligionFilter(tab.id)}
+                          className={`px-3 py-1.5 rounded-full text-xs font-bold border transition-all cursor-pointer ${
+                            isActive
+                              ? tabActiveStyle[tab.id]
+                              : 'bg-gray-50 text-gray-700 border-gray-200 hover:bg-gray-100'
+                          }`}
+                        >
+                          {tab.label} ({count})
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
                 <div className="divide-y divide-gray-100">
-                  {products.map(product => (
-                    <div key={product._id} className="p-6 flex flex-col sm:flex-row items-center justify-between gap-4">
-                      <div className="flex items-center gap-4">
-                        <img src={product.image} alt={product.name} className="w-16 h-16 rounded-lg object-cover bg-gray-100" />
-                        <div>
-                          <h3 className="font-medium text-gray-900">{product.name}</h3>
-                          <p className="text-sm text-gray-500 font-medium">₹{product.price} <span className="line-through text-gray-300 ml-2">₹{product.originalPrice}</span></p>
-                          {Array.isArray(product.weightVariants) && product.weightVariants.length > 0 && (
-                            <div className="flex flex-wrap gap-1.5 mt-1.5">
-                              {product.weightVariants.map((v, idx) => (
-                                <span key={idx} className="text-[11px] bg-amber-50 text-amber-900 border border-amber-200 px-2 py-0.5 rounded-md font-medium">
-                                  {v.weight}: ₹{v.price}
+                  {products
+                    .filter((product) => matchesReligion(product, productReligionFilter))
+                    .map((product) => {
+                      const badgeMeta = getReligionBadgeMeta(product.religion);
+                      return (
+                        <div key={product._id} className="p-6 flex flex-col sm:flex-row items-center justify-between gap-4">
+                          <div className="flex items-center gap-4">
+                            <img src={product.image} alt={product.name} className="w-16 h-16 rounded-lg object-cover bg-gray-100" />
+                            <div>
+                              <div className="flex flex-wrap items-center gap-2">
+                                <h3 className="font-medium text-gray-900">{product.name}</h3>
+                                <span className={`text-[11px] font-bold px-2 py-0.5 rounded-full border ${badgeMeta.badgeClass}`}>
+                                  {badgeMeta.label}
                                 </span>
-                              ))}
+                              </div>
+                              <p className="text-sm text-gray-500 font-medium">₹{product.price} <span className="line-through text-gray-300 ml-2">₹{product.originalPrice}</span></p>
+                              {Array.isArray(product.weightVariants) && product.weightVariants.length > 0 && (
+                                <div className="flex flex-wrap gap-1.5 mt-1.5">
+                                  {product.weightVariants.map((v, idx) => (
+                                    <span key={idx} className="text-[11px] bg-amber-50 text-amber-900 border border-amber-200 px-2 py-0.5 rounded-md font-medium">
+                                      {v.weight}: ₹{v.price}
+                                    </span>
+                                  ))}
+                                </div>
+                              )}
                             </div>
-                          )}
+                          </div>
+                          <div className="flex items-center gap-2">
+                            <button onClick={() => handleEdit(product)} className="p-2 text-blue-600 bg-blue-50 hover:bg-blue-100 rounded-lg transition-colors">
+                              <Edit2 className="w-4 h-4" />
+                            </button>
+                            <button onClick={() => handleDelete(product._id)} className="p-2 text-red-600 bg-red-50 hover:bg-red-100 rounded-lg transition-colors">
+                              <Trash2 className="w-4 h-4" />
+                            </button>
+                          </div>
                         </div>
-                      </div>
-                      <div className="flex items-center gap-2">
-                        <button onClick={() => handleEdit(product)} className="p-2 text-blue-600 bg-blue-50 hover:bg-blue-100 rounded-lg transition-colors">
-                          <Edit2 className="w-4 h-4" />
-                        </button>
-                        <button onClick={() => handleDelete(product._id)} className="p-2 text-red-600 bg-red-50 hover:bg-red-100 rounded-lg transition-colors">
-                          <Trash2 className="w-4 h-4" />
-                        </button>
-                      </div>
+                      );
+                    })}
+                  {products.filter((product) => matchesReligion(product, productReligionFilter)).length === 0 && (
+                    <div className="p-6 text-center text-gray-500">
+                      No products found for this category.
                     </div>
-                  ))}
-                  {products.length === 0 && <div className="p-6 text-center text-gray-500">No products found.</div>}
+                  )}
                 </div>
               </div>
             </div>

@@ -14,8 +14,66 @@
   --color-amber-950: #ff6201;
 }
 
+/* ================================================================ */
+/* Multi-Religion Dynamic Theme Overrides (Tailwind v4 CSS vars)    */
+/* ================================================================ */
+
+/* MUSLIM THEME -> Deep Emerald Green + Antique Gold */
+:root[data-religion="muslim"]:not([data-admin="true"]) {
+  --color-amber-50: #f2fbf7;
+  --color-amber-100: #dff4ea;
+  --color-amber-200: #b8e4cf;
+  --color-amber-300: #7cc9a6;
+  --color-amber-400: #3ba377;
+  --color-amber-500: #16805a;
+  --color-amber-600: #0f6a4a;
+  --color-amber-700: #0c543b;
+  --color-amber-800: #0a4631;
+  --color-amber-900: #083b29;
+  --color-amber-950: #052e20;
+
+  --color-orange-50: #effaf5;
+  --color-orange-100: #d6f0e4;
+  --color-orange-200: #aedfc8;
+  --color-orange-300: #71c39f;
+  --color-orange-400: #2f9b70;
+  --color-orange-500: #12845d;
+  --color-orange-600: #0f6a4a;
+  --color-orange-700: #0c543b;
+  --color-orange-800: #0a4631;
+  --color-orange-900: #083b29;
+  --color-orange-950: #052e20;
+}
+
+/* CHRISTIAN THEME -> Royal Navy Blue + Champagne Gold */
+:root[data-religion="christian"]:not([data-admin="true"]) {
+  --color-amber-50: #f3f7fc;
+  --color-amber-100: #e3ecf7;
+  --color-amber-200: #c5d7ee;
+  --color-amber-300: #93b3db;
+  --color-amber-400: #5a84ba;
+  --color-amber-500: #2e5d96;
+  --color-amber-600: #1e3a5f;
+  --color-amber-700: #183150;
+  --color-amber-800: #142842;
+  --color-amber-900: #102136;
+  --color-amber-950: #0b192b;
+
+  --color-orange-50: #f2f6fb;
+  --color-orange-100: #dde8f5;
+  --color-orange-200: #bcd0ea;
+  --color-orange-300: #86a8d4;
+  --color-orange-400: #4d78b0;
+  --color-orange-500: #275184;
+  --color-orange-600: #1e3a5f;
+  --color-orange-700: #183150;
+  --color-orange-800: #142842;
+  --color-orange-900: #102136;
+  --color-orange-950: #0b192b;
+}
+
 /* Butterfly Animation Theme Adaptation */
-/* LIGHT MODE (Default) -> RICH GOLD COLOR */
+/* HINDU / DEFAULT (Light Mode) -> RICH GOLD COLOR */
 #butterfly-bg .wing::before,
 #butterfly-bg .wing::after {
   background: linear-gradient(135deg, #F4C65D 0%, #D9A441 55%, #B88328 100%) !important;
@@ -32,6 +90,42 @@
 #butterfly-bg > div > div {
   filter: drop-shadow(0 2px 4px rgba(217, 164, 65, 0.35));
   will-change: transform;
+}
+
+/* MUSLIM THEME -> EMERALD & ANTIQUE GOLD BUTTERFLIES */
+:root[data-religion="muslim"] #butterfly-bg .wing::before,
+:root[data-religion="muslim"] #butterfly-bg .wing::after {
+  background: linear-gradient(135deg, #43b888 0%, #0f6a4a 58%, #c69b3c 100%) !important;
+  border: 1px solid rgba(15, 106, 74, 0.45) !important;
+  box-shadow: 0 0 4px rgba(15, 106, 74, 0.3) !important;
+}
+
+:root[data-religion="muslim"] #butterfly-bg > div > div::after,
+:root[data-religion="muslim"] #butterfly-bg div:not(.wing)::after {
+  background: linear-gradient(180deg, #0f6a4a 0%, #c69b3c 100%) !important;
+  box-shadow: 0 0 3px rgba(15, 106, 74, 0.35) !important;
+}
+
+:root[data-religion="muslim"] #butterfly-bg > div > div {
+  filter: drop-shadow(0 2px 4px rgba(15, 106, 74, 0.3));
+}
+
+/* CHRISTIAN THEME -> ROYAL BLUE & CHAMPAGNE GOLD BUTTERFLIES */
+:root[data-religion="christian"] #butterfly-bg .wing::before,
+:root[data-religion="christian"] #butterfly-bg .wing::after {
+  background: linear-gradient(135deg, #7da8db 0%, #1e3a5f 60%, #c5a059 100%) !important;
+  border: 1px solid rgba(30, 58, 95, 0.45) !important;
+  box-shadow: 0 0 4px rgba(30, 58, 95, 0.3) !important;
+}
+
+:root[data-religion="christian"] #butterfly-bg > div > div::after,
+:root[data-religion="christian"] #butterfly-bg div:not(.wing)::after {
+  background: linear-gradient(180deg, #1e3a5f 0%, #c5a059 100%) !important;
+  box-shadow: 0 0 3px rgba(30, 58, 95, 0.35) !important;
+}
+
+:root[data-religion="christian"] #butterfly-bg > div > div {
+  filter: drop-shadow(0 2px 4px rgba(30, 58, 95, 0.3));
 }
 
 /* DARK MODE -> GLOWING PURE WHITE COLOR */

@@ -1,14 +1,17 @@
 import { Link } from 'react-router-dom';
 import { Mail, Phone } from 'lucide-react';
+import { useReligion } from '../context/ReligionContext';
 import logo from '../assets/logo.png';
 import footerBackground from '../assets/footer.png';
 
 const Footer = () => {
+  const { theme } = useReligion();
+
   return (
     <footer
-      className="bg-cover bg-center text-white py-12 mt-auto"
+      className="bg-cover bg-center text-white py-12 mt-auto transition-all duration-300"
       style={{
-        backgroundImage: `linear-gradient(rgba(107, 47, 0, 0.72), rgba(107, 47, 0, 0.72)), url(${footerBackground})`,
+        backgroundImage: `${theme.footerOverlay}, url(${footerBackground})`,
       }}
     >
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 grid grid-cols-1 md:grid-cols-3 gap-8">
